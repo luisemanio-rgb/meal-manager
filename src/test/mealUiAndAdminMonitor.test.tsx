@@ -327,4 +327,49 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     expect(screen.getByText(/Cut-off at 11:00 PM/i)).toBeInTheDocument();
     expect(screen.getByText(/Locked after 11:00 PM/i)).toBeInTheDocument();
   });
+
+  it('re-enabling Auto (Continuous) after turning OFF updates future preview days back to ON while keeping today locked', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={[
+          {
+            id: 'future-off-lunch',
+            member_id: 'm1',
+            meal_date: '2026-12-05',
+            session: 'lunch',
+            status: 'OFF',
+            updated_by: 'm1',
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+          {
+            id: 'future-off-dinner',
+            member_id: 'm1',
+            meal_date: '2026-12-05',
+            session: 'dinner',
+            status: 'OFF',
+            updated_by: 'm1',
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+        ]}
+        initialMealMode="daily"
+        nowOverride={new Date('2026-12-01T12:00:00+06:00')}
+      />
+    );
+
+    // Switch Daily -> Auto -> Daily -> Auto (Continuous)
+    await user.click(screen.getByRole('button', { name: 'Auto (Continuous)' }));
+    await user.click(screen.getByRole('button', { name: 'Daily' }));
+    await user.click(screen.getByRole('button', { name: 'Auto (Continuous)' }));
+
+    // Open 30-day preview and verify all 30 future days are ON (Dec 2..31 = 30 days) and Today (Dec 1) stays OFF
+    await user.click(screen.getByRole('button', { name: /Preview 30-Day Calendar/i }));
+    expect(screen.getByText('ON (30 days)')).toBeInTheDocument();
+    expect(screen.getByText('OFF (1 days)')).toBeInTheDocument();
+  });
 });

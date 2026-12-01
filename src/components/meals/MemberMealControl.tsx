@@ -304,36 +304,38 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
         await setMyMealMode(nextMode);
         await refreshProfile();
         await loadData();
-      } else {
-        setMeals((prev) => {
-          const next = [...prev];
-          if (!next.some((m) => m.meal_date === schedule.localDate && m.session === 'lunch')) {
-            next.push({
-              id: `${memberId}-${schedule.localDate}-lunch`,
-              member_id: memberId,
-              meal_date: schedule.localDate,
-              session: 'lunch',
-              status: frozenTodayStatus.lunch,
-              updated_by: memberId,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            });
-          }
-          if (!next.some((m) => m.meal_date === schedule.localDate && m.session === 'dinner')) {
-            next.push({
-              id: `${memberId}-${schedule.localDate}-dinner`,
-              member_id: memberId,
-              meal_date: schedule.localDate,
-              session: 'dinner',
-              status: frozenTodayStatus.dinner,
-              updated_by: memberId,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            });
-          }
-          return next;
-        });
       }
+      setMeals((prev) => {
+        const nextStatus: MealStatus = nextMode === 'continuous' ? 'ON' : 'OFF';
+        const next = prev.map((m) =>
+          m.meal_date > schedule.localDate ? { ...m, status: nextStatus } : m
+        );
+        if (!next.some((m) => m.meal_date === schedule.localDate && m.session === 'lunch')) {
+          next.push({
+            id: `${memberId}-${schedule.localDate}-lunch`,
+            member_id: memberId,
+            meal_date: schedule.localDate,
+            session: 'lunch',
+            status: frozenTodayStatus.lunch,
+            updated_by: memberId,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+        }
+        if (!next.some((m) => m.meal_date === schedule.localDate && m.session === 'dinner')) {
+          next.push({
+            id: `${memberId}-${schedule.localDate}-dinner`,
+            member_id: memberId,
+            meal_date: schedule.localDate,
+            session: 'dinner',
+            status: frozenTodayStatus.dinner,
+            updated_by: memberId,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+        }
+        return next;
+      });
       setMealMode(nextMode);
       setConfirmation(
         nextMode === 'continuous'
