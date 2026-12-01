@@ -101,12 +101,29 @@ export async function setMyBothMeals(status: MealStatus) {
   return data;
 }
 
-export async function setMyMealMode(mode: MealMode): Promise<MealMode> {
+export async function setMyMealMode(
+  mode: MealMode,
+  memberId?: string,
+  localTodayDate?: string
+): Promise<MealMode> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.rpc('set_my_meal_mode', {
     p_mode: mode,
   });
   if (error) throw new Error(error.message);
+
+  // Sync any pre-existing future OFF rows when switching to Auto (Continuous),
+  // strictly for dates after localTodayDate (enforced by DB RLS).
+  if (mode === 'continuous' && memberId && localTodayDate) {
+    const { error: syncError } = await supabase
+      .from('meals')
+      .update({ status: 'ON' })
+      .eq('member_id', memberId)
+      .gt('meal_date', localTodayDate)
+      .eq('status', 'OFF');
+    if (syncError) throw new Error(syncError.message);
+  }
+
   return data as MealMode;
 }
 

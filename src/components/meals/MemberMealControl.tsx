@@ -301,7 +301,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
       // Freeze today's locked status in local state before mode switches
       const frozenTodayStatus = todayMeals;
       if (!initialSettings && isSupabaseConfigured) {
-        await setMyMealMode(nextMode);
+        await setMyMealMode(nextMode, memberId, schedule.localDate);
         await refreshProfile();
         await loadData();
       }
