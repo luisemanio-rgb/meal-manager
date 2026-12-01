@@ -645,10 +645,6 @@ export const FinancialManagerView: React.FC = () => {
           <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader>
               <CardTitle className="text-base">Member Settlement Sheet ({monthKey})</CardTitle>
-              <CardDescription className="text-xs">
-                Meal Rate = Total Bazar ÷ Total Meals. Net = Deposit − (Meals × Rate + Shared
-                Cost).
-              </CardDescription>
             </CardHeader>
             <CardContent>
               {loading ? (

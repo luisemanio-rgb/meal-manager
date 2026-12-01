@@ -483,9 +483,9 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             <div className="inline-flex rounded-xl bg-slate-200/80 p-1" role="group" aria-label="Meal mode">
               <button
                 type="button"
-                disabled={savingAction === 'mode'}
+                disabled={!schedule.isOpen || savingAction === 'mode'}
                 onClick={() => void handleModeChange('daily')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                   mealMode === 'daily'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -495,9 +495,9 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
               </button>
               <button
                 type="button"
-                disabled={savingAction === 'mode'}
+                disabled={!schedule.isOpen || savingAction === 'mode'}
                 onClick={() => void handleModeChange('continuous')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                   mealMode === 'continuous'
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'

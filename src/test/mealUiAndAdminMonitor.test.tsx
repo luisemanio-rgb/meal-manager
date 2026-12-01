@@ -67,6 +67,8 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     expect(screen.getByRole('button', { name: 'Lunch OFF' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Dinner ON' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Dinner OFF' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Daily' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Auto (Continuous)' })).toBeDisabled();
   });
 
   it('enables selection after 10:00 AM BD time, saves Lunch/Dinner ON, and persists across remount (page refresh)', async () => {
