@@ -426,4 +426,50 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     expect(screen.getByText('ON (31 days)')).toBeInTheDocument();
     expect(screen.getByText('OFF (0 days)')).toBeInTheDocument();
   });
+
+  it('turns ALL upcoming days to Dinner-only when Lunch OFF is clicked while Dinner stays ON in Auto (Continuous) mode', async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={[
+          {
+            id: 'today-lunch',
+            member_id: 'm1',
+            meal_date: '2026-12-01',
+            session: 'lunch',
+            status: 'ON',
+            updated_by: 'm1',
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+          {
+            id: 'today-dinner',
+            member_id: 'm1',
+            meal_date: '2026-12-01',
+            session: 'dinner',
+            status: 'ON',
+            updated_by: 'm1',
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+        ]}
+        initialMealMode="continuous"
+        nowOverride={new Date('2026-12-01T12:00:00+06:00')}
+        onToggleOverride={onToggle}
+      />
+    );
+
+    // Click Lunch OFF in Auto mode while Dinner stays ON => all 30 upcoming days become Half / 1 Meal (Dinner only)
+    await user.click(screen.getByRole('button', { name: 'Lunch OFF' }));
+    expect(onToggle).toHaveBeenCalledWith('lunch', 'OFF');
+
+    await user.click(screen.getByRole('button', { name: /Preview 30-Day Calendar/i }));
+    expect(screen.getByText('Half / 1 Meal (30 days)')).toBeInTheDocument();
+    expect(screen.getByText('ON (1 days)')).toBeInTheDocument();
+    expect(screen.getByText('OFF (0 days)')).toBeInTheDocument();
+  });
 });

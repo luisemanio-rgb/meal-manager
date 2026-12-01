@@ -82,13 +82,59 @@ export async function fetchMyMealLogs(memberId: string, limit = 25): Promise<Mea
   return (data ?? []) as MealChangeLog[];
 }
 
-export async function setMyMeal(session: MealSession, status: MealStatus) {
+function buildUpcomingMealUpserts(
+  memberId: string,
+  tomorrowDate: string,
+  sessions: MealSession[],
+  status: MealStatus,
+  daysCount = 60
+) {
+  const [y, m, d] = tomorrowDate.split('-').map(Number);
+  const rows: Array<{
+    member_id: string;
+    meal_date: string;
+    session: MealSession;
+    status: MealStatus;
+    updated_by: string;
+  }> = [];
+
+  for (let offset = 0; offset < daysCount; offset += 1) {
+    const dateStr = new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+    for (const session of sessions) {
+      rows.push({
+        member_id: memberId,
+        meal_date: dateStr,
+        session,
+        status,
+        updated_by: memberId,
+      });
+    }
+  }
+  return rows;
+}
+
+export async function setMyMeal(
+  session: MealSession,
+  status: MealStatus,
+  options?: { memberId?: string; mealMode?: MealMode; tomorrowDate?: string }
+) {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.rpc('set_my_meal', {
     p_session: session,
     p_status: status,
   });
   if (error) throw new Error(error.message);
+
+  // In Auto (Continuous) mode, apply individual Lunch or Dinner ON/OFF across all upcoming days
+  // for that session only, keeping the other session intact.
+  if (options?.mealMode === 'continuous' && options.memberId && options.tomorrowDate) {
+    const rows = buildUpcomingMealUpserts(options.memberId, options.tomorrowDate, [session], status);
+    const { error: upsertError } = await supabase
+      .from('meals')
+      .upsert(rows, { onConflict: 'member_id,meal_date,session' });
+    if (upsertError) throw new Error(upsertError.message);
+  }
+
   return data;
 }
 
@@ -106,34 +152,12 @@ export async function setMyBothMeals(
   // match the Both ON / Both OFF toggle across Preview, Live Monitor, and daily billing,
   // even before migration 017 is executed in Supabase SQL Editor.
   if (options?.mealMode === 'continuous' && options.memberId && options.tomorrowDate) {
-    const [y, m, d] = options.tomorrowDate.split('-').map(Number);
-    const rows: Array<{
-      member_id: string;
-      meal_date: string;
-      session: MealSession;
-      status: MealStatus;
-      updated_by: string;
-    }> = [];
-    for (let offset = 0; offset < 60; offset += 1) {
-      const dateStr = new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
-      rows.push(
-        {
-          member_id: options.memberId,
-          meal_date: dateStr,
-          session: 'lunch',
-          status,
-          updated_by: options.memberId,
-        },
-        {
-          member_id: options.memberId,
-          meal_date: dateStr,
-          session: 'dinner',
-          status,
-          updated_by: options.memberId,
-        }
-      );
-    }
-
+    const rows = buildUpcomingMealUpserts(
+      options.memberId,
+      options.tomorrowDate,
+      ['lunch', 'dinner'],
+      status
+    );
     const { error: upsertError } = await supabase
       .from('meals')
       .upsert(rows, { onConflict: 'member_id,meal_date,session' });

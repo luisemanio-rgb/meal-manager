@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Copy, Plus } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Copy, Plus } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { roundCurrency } from '@/lib/finance';
@@ -101,31 +101,61 @@ export const MemberHistoryPage: React.FC = () => {
     void loadAll();
   }, [loadAll]);
 
-  const groupedMeals = useMemo(() => {
-    const map = new Map<string, { date: string; lunch: string; dinner: string }>();
+  const { consumedDailyRecords, upcomingRecords, mealCounts, daySummary } = useMemo(() => {
+    const mealMap = new Map<string, { lunch?: string; dinner?: string }>();
     for (const m of meals) {
-      const existing = map.get(m.meal_date) ?? {
-        date: m.meal_date,
-        lunch: 'OFF',
-        dinner: 'OFF',
-      };
-      if (m.session === 'lunch') existing.lunch = m.status;
-      if (m.session === 'dinner') existing.dinner = m.status;
-      map.set(m.meal_date, existing);
+      const entry = mealMap.get(m.meal_date) ?? {};
+      if (m.session === 'lunch') entry.lunch = m.status;
+      if (m.session === 'dinner') entry.dinner = m.status;
+      mealMap.set(m.meal_date, entry);
     }
-    return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
-  }, [meals]);
 
-  const mealCounts = useMemo(() => {
-    let lunch = 0;
-    let dinner = 0;
-    for (const row of groupedMeals) {
-      if (row.date > dhakaNow.localDate) continue;
-      if (row.lunch === 'ON') lunch += 1;
-      if (row.dinner === 'ON') dinner += 1;
+    const [year, month] = monthKey.split('-').map(Number);
+    const totalDaysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const isContinuous = profile?.meal_mode === 'continuous';
+
+    const consumed: Array<{ date: string; lunch: string; dinner: string; count: number; isToday: boolean }> = [];
+    const upcoming: Array<{ date: string; lunch: string; dinner: string; count: number }> = [];
+
+    let lunchCount = 0;
+    let dinnerCount = 0;
+    let daysEaten = 0;
+    let daysMissed = 0;
+
+    for (let dayNum = totalDaysInMonth; dayNum >= 1; dayNum -= 1) {
+      const dateStr = `${monthKey}-${String(dayNum).padStart(2, '0')}`;
+      const existing = mealMap.get(dateStr);
+
+      if (dateStr > dhakaNow.localDate) {
+        const lunch = existing?.lunch ?? (isContinuous ? 'ON' : 'OFF');
+        const dinner = existing?.dinner ?? (isContinuous ? 'ON' : 'OFF');
+        const count = (lunch === 'ON' ? 1 : 0) + (dinner === 'ON' ? 1 : 0);
+        upcoming.push({ date: dateStr, lunch, dinner, count });
+      } else {
+        const isToday = dateStr === dhakaNow.localDate;
+        const defaultForToday = isToday && isContinuous ? 'ON' : 'OFF';
+        const lunch = existing?.lunch ?? defaultForToday;
+        const dinner = existing?.dinner ?? defaultForToday;
+        const count = (lunch === 'ON' ? 1 : 0) + (dinner === 'ON' ? 1 : 0);
+
+        if (lunch === 'ON') lunchCount += 1;
+        if (dinner === 'ON') dinnerCount += 1;
+        if (count > 0) daysEaten += 1;
+        else daysMissed += 1;
+
+        consumed.push({ date: dateStr, lunch, dinner, count, isToday });
+      }
     }
-    return { lunch, dinner, total: lunch + dinner };
-  }, [groupedMeals, dhakaNow.localDate]);
+
+    upcoming.sort((a, b) => a.date.localeCompare(b.date));
+
+    return {
+      consumedDailyRecords: consumed,
+      upcomingRecords: upcoming,
+      mealCounts: { lunch: lunchCount, dinner: dinnerCount, total: lunchCount + dinnerCount },
+      daySummary: { daysEaten, daysMissed },
+    };
+  }, [meals, monthKey, dhakaNow.localDate, profile?.meal_mode]);
 
   const totalDeposited = useMemo(
     () => deposits.reduce((sum, d) => sum + Number(d.amount), 0),
@@ -582,70 +612,152 @@ export const MemberHistoryPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          {/* Daily Meal Record */}
+          {/* Daily Meal Record (Past & Today — Eaten vs Missed/OFF; Upcoming shifted to button dialog) */}
           <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="border-b border-slate-100 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">
-                Daily Meal Record ({monthKey})
-              </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
-                Lunch and Dinner breakdown per calendar date
-              </CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base font-semibold text-slate-900">
+                    Daily Meal Record ({monthKey})
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Dates eaten vs skipped (up to today {dhakaNow.localDate})
+                  </CardDescription>
+                </div>
+
+                {upcomingRecords.length > 0 && (
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 rounded-xl border-blue-200 bg-blue-50/70 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                      >
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        Upcoming Meals ({upcomingRecords.length})
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <CalendarDays className="h-5 w-5 text-blue-600" />
+                          Upcoming Scheduled Meals ({monthKey})
+                        </DialogTitle>
+                        <DialogDescription>
+                          Future dates after {dhakaNow.localDate}. These are not billed until 2:00 PM / 8:00 PM on their respective day.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                              <th className="pb-2 pr-3">Date</th>
+                              <th className="pb-2 pr-3">Lunch</th>
+                              <th className="pb-2 pr-3">Dinner</th>
+                              <th className="pb-2 text-right">Planned</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {upcomingRecords.map((row) => (
+                              <tr key={row.date} className="hover:bg-slate-50/70">
+                                <td className="py-2 pr-3 font-medium text-slate-900">{row.date}</td>
+                                <td className="py-2 pr-3">
+                                  <Badge variant={row.lunch === 'ON' ? 'success' : 'secondary'}>
+                                    {row.lunch}
+                                  </Badge>
+                                </td>
+                                <td className="py-2 pr-3">
+                                  <Badge variant={row.dinner === 'ON' ? 'success' : 'secondary'}>
+                                    {row.dinner}
+                                  </Badge>
+                                </td>
+                                <td className="py-2 text-right font-semibold tabular-nums text-slate-700">
+                                  {row.count}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
+
+              {consumedDailyRecords.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
+                    Ate: {daySummary.daysEaten} day(s)
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 font-semibold text-rose-700">
+                    Skipped / OFF: {daySummary.daysMissed} day(s)
+                  </span>
+                </div>
+              )}
             </CardHeader>
             <CardContent className="pt-4">
-              {groupedMeals.length === 0 ? (
+              {consumedDailyRecords.length === 0 ? (
                 <p className="py-6 text-center text-sm text-slate-500">
-                  No meals recorded for {monthKey}.
+                  No past or today&apos;s meal dates yet for {monthKey}.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="max-h-96 overflow-y-auto overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                         <th className="pb-2.5 pr-3">Date</th>
                         <th className="pb-2.5 pr-3">Lunch</th>
                         <th className="pb-2.5 pr-3">Dinner</th>
-                        <th className="pb-2.5 text-right">Total</th>
+                        <th className="pb-2.5 pr-3">Status</th>
+                        <th className="pb-2.5 text-right">Meals</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {groupedMeals.map((row) => {
-                        const count =
-                          (row.lunch === 'ON' ? 1 : 0) + (row.dinner === 'ON' ? 1 : 0);
-                        const isUpcoming = row.date > dhakaNow.localDate;
-                        return (
-                          <tr key={row.date} className="hover:bg-slate-50/70">
-                            <td className="py-2.5 pr-3 font-medium text-slate-900">
-                              <span>{row.date}</span>
-                              {isUpcoming && (
-                                <span className="ml-1.5 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-                                  Upcoming
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2.5 pr-3">
-                              <Badge variant={row.lunch === 'ON' ? 'success' : 'secondary'}>
-                                {row.lunch}
+                      {consumedDailyRecords.map((row) => (
+                        <tr key={row.date} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 pr-3 font-medium text-slate-900">
+                            <span>{row.date}</span>
+                            {row.isToday && (
+                              <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                Today
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <Badge variant={row.lunch === 'ON' ? 'success' : 'secondary'}>
+                              {row.lunch}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <Badge variant={row.dinner === 'ON' ? 'success' : 'secondary'}>
+                              {row.dinner}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            {row.count === 2 ? (
+                              <Badge variant="success">Eaten (2)</Badge>
+                            ) : row.count === 1 ? (
+                              <Badge variant="warning">
+                                {row.lunch === 'ON' ? 'Lunch Only' : 'Dinner Only'}
                               </Badge>
-                            </td>
-                            <td className="py-2.5 pr-3">
-                              <Badge variant={row.dinner === 'ON' ? 'success' : 'secondary'}>
-                                {row.dinner}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 text-right font-semibold tabular-nums text-slate-900">
-                              {count}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                            ) : (
+                              <Badge variant="destructive">Did Not Eat</Badge>
+                            )}
+                          </td>
+                          <td className="py-2.5 text-right font-semibold tabular-nums text-slate-900">
+                            {row.count}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                     <tfoot>
                       <tr className="border-t border-slate-200 bg-slate-50/80 font-semibold text-slate-900">
-                        <td className="px-2 py-2.5">Consumed Total (Up to Today)</td>
-                        <td className="py-2.5 text-xs text-slate-600">{mealCounts.lunch} Lunch</td>
-                        <td className="py-2.5 text-xs text-slate-600">
-                          {mealCounts.dinner} Dinner
+                        <td className="px-2 py-2.5" colSpan={2}>
+                          Consumed Total (Up to Today)
+                        </td>
+                        <td className="py-2.5 text-xs text-slate-600" colSpan={2}>
+                          {mealCounts.lunch} Lunch · {mealCounts.dinner} Dinner
                         </td>
                         <td className="py-2.5 text-right text-emerald-700">
                           {mealCounts.total} Meals

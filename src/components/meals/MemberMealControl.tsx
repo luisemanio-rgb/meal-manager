@@ -65,6 +65,45 @@ function addDaysToDateStr(dateStr: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/** Applies a session/both status toggle to either tomorrow only (daily) or 60 upcoming days (continuous). */
+function applyMealToggleToState(
+  prev: MealRecord[],
+  memberId: string,
+  tomorrowDate: string,
+  mealMode: MealMode,
+  sessions: MealSession[],
+  nextStatus: MealStatus,
+  nowIso: string
+): MealRecord[] {
+  const daysCount = mealMode === 'continuous' ? 60 : 1;
+  const targetDates = Array.from({ length: daysCount }, (_, idx) =>
+    addDaysToDateStr(tomorrowDate, idx)
+  );
+  const targetDateSet = new Set(targetDates);
+  const sessionSet = new Set<MealSession>(sessions);
+
+  const kept = prev.filter(
+    (m) => !(targetDateSet.has(m.meal_date) && sessionSet.has(m.session))
+  );
+
+  const nextRecords: MealRecord[] = [];
+  for (const dateStr of targetDates) {
+    for (const s of sessions) {
+      nextRecords.push({
+        id: `${memberId}-${dateStr}-${s}`,
+        member_id: memberId,
+        meal_date: dateStr,
+        session: s,
+        status: nextStatus,
+        updated_by: memberId,
+        created_at: nowIso,
+        updated_at: nowIso,
+      });
+    }
+  }
+  return [...kept, ...nextRecords];
+}
+
 export const MemberMealControl: React.FC<MemberMealControlProps> = ({
   memberId,
   initialSettings,
@@ -201,31 +240,31 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
       if (onToggleOverride) {
         await onToggleOverride(session, nextStatus);
       } else {
-        await setMyMeal(session, nextStatus);
+        await setMyMeal(session, nextStatus, {
+          memberId,
+          mealMode,
+          tomorrowDate,
+        });
       }
 
-      setMeals((prev) => {
-        const filtered = prev.filter(
-          (m) => !(m.meal_date === tomorrowDate && m.session === session)
-        );
-        return [
-          ...filtered,
-          {
-            id: `${memberId}-${tomorrowDate}-${session}`,
-            member_id: memberId,
-            meal_date: tomorrowDate,
-            session,
-            status: nextStatus,
-            updated_by: memberId,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          },
-        ];
-      });
+      const nowIso = new Date().toISOString();
+      setMeals((prev) =>
+        applyMealToggleToState(
+          prev,
+          memberId,
+          tomorrowDate,
+          mealMode,
+          [session],
+          nextStatus,
+          nowIso
+        )
+      );
 
       const sessionLabel = session === 'lunch' ? 'Lunch' : 'Dinner';
       setConfirmation(
-        `${sessionLabel} updated to ${nextStatus} for ${tomorrowDate} (tomorrow) at ${schedule.formattedTime} (${schedule.timezoneLabel}). Locks permanently at ${schedule.resetTimeLabel}.`
+        mealMode === 'continuous'
+          ? `Auto Mode: ${sessionLabel} updated to ${nextStatus} starting tomorrow (${tomorrowDate}) across all upcoming days.`
+          : `${sessionLabel} updated to ${nextStatus} for ${tomorrowDate} (tomorrow) at ${schedule.formattedTime} (${schedule.timezoneLabel}). Locks permanently at ${schedule.resetTimeLabel}.`
       );
       if (!initialSettings) {
         await loadData();
@@ -257,66 +296,17 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
       }
 
       const nowIso = new Date().toISOString();
-      setMeals((prev) => {
-        if (mealMode === 'continuous') {
-          const targetDates = Array.from({ length: 60 }, (_, idx) =>
-            addDaysToDateStr(tomorrowDate, idx)
-          );
-          const targetSet = new Set(targetDates);
-          const kept = prev.filter((m) => !targetSet.has(m.meal_date));
-          const updatedFuture: MealRecord[] = [];
-          for (const dateStr of targetDates) {
-            updatedFuture.push(
-              {
-                id: `${memberId}-${dateStr}-lunch`,
-                member_id: memberId,
-                meal_date: dateStr,
-                session: 'lunch',
-                status: nextStatus,
-                updated_by: memberId,
-                created_at: nowIso,
-                updated_at: nowIso,
-              },
-              {
-                id: `${memberId}-${dateStr}-dinner`,
-                member_id: memberId,
-                meal_date: dateStr,
-                session: 'dinner',
-                status: nextStatus,
-                updated_by: memberId,
-                created_at: nowIso,
-                updated_at: nowIso,
-              }
-            );
-          }
-          return [...kept, ...updatedFuture];
-        }
-
-        const filtered = prev.filter((m) => m.meal_date !== tomorrowDate);
-        return [
-          ...filtered,
-          {
-            id: `${memberId}-${tomorrowDate}-lunch`,
-            member_id: memberId,
-            meal_date: tomorrowDate,
-            session: 'lunch',
-            status: nextStatus,
-            updated_by: memberId,
-            created_at: nowIso,
-            updated_at: nowIso,
-          },
-          {
-            id: `${memberId}-${tomorrowDate}-dinner`,
-            member_id: memberId,
-            meal_date: tomorrowDate,
-            session: 'dinner',
-            status: nextStatus,
-            updated_by: memberId,
-            created_at: nowIso,
-            updated_at: nowIso,
-          },
-        ];
-      });
+      setMeals((prev) =>
+        applyMealToggleToState(
+          prev,
+          memberId,
+          tomorrowDate,
+          mealMode,
+          ['lunch', 'dinner'],
+          nextStatus,
+          nowIso
+        )
+      );
 
       setConfirmation(
         mealMode === 'continuous'
