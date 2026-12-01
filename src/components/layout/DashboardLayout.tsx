@@ -87,22 +87,22 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
         : 'secondary';
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#e3ebf5]">
       <LowBalanceWarningPopup memberId={profile.id} />
       {/* Top Bar (Mobile + Dhaka Clock Header) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 shadow-sm backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
+              className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
               aria-label="Toggle navigation"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <Link to={navItems[0]?.to || '/member'} className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-xs font-extrabold tracking-tight text-white shadow-sm shadow-blue-600/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-xs font-extrabold tracking-tight text-white shadow-md shadow-blue-600/25">
                 MM
               </div>
               <div>
@@ -117,10 +117,10 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4">
-            <div className="hidden items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 md:flex">
+            <div className="hidden items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/80 px-3.5 py-1.5 text-xs font-medium text-blue-900 md:flex">
               <Clock className="h-3.5 w-3.5 text-blue-600" />
               <span>
-                BD Time: <strong className="text-slate-900">{dhakaClock.formattedTime}</strong> (
+                BD Time: <strong className="font-bold">{dhakaClock.formattedTime}</strong> (
                 {dhakaClock.localDate})
               </span>
             </div>
@@ -138,7 +138,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                 size="sm"
                 onClick={handleLogout}
                 aria-label="Logout"
-                className="gap-1.5 rounded-xl border-slate-200 hover:bg-slate-50"
+                className="gap-1.5 rounded-xl border-slate-300 bg-white hover:bg-slate-50"
               >
                 <LogOut className="h-4 w-4" />
                 <span className="hidden sm:inline">Logout</span>
@@ -150,7 +150,10 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
 
       <div className="mx-auto flex max-w-7xl flex-col lg:flex-row">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-slate-200/80 bg-white p-4 lg:block lg:min-h-[calc(100vh-4rem)]">
+        <aside className="hidden w-64 shrink-0 border-r border-slate-800 bg-slate-900 p-4 text-slate-300 lg:block lg:min-h-[calc(100vh-4rem)]">
+          <div className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Navigation
+          </div>
           <nav className="space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -162,8 +165,8 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                   className={cn(
                     'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all',
                     active
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-                      : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30'
+                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -176,9 +179,9 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="border-b border-slate-200 bg-white p-3 lg:hidden">
-            <div className="mb-2 flex items-center gap-1.5 px-2 text-xs text-slate-500">
-              <Clock className="h-3.5 w-3.5 text-blue-600" />
+          <div className="border-b border-slate-800 bg-slate-900 p-3 text-slate-200 lg:hidden">
+            <div className="mb-2 flex items-center gap-1.5 px-2 text-xs text-slate-300">
+              <Clock className="h-3.5 w-3.5 text-blue-400" />
               <span>
                 Bangladesh Time: {dhakaClock.formattedTime} ({dhakaClock.localDate})
               </span>
@@ -195,8 +198,8 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                     className={cn(
                       'flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium',
                       active
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" />

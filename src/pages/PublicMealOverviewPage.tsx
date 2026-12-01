@@ -118,8 +118,8 @@ export const PublicMealOverviewPage: React.FC = () => {
   const tomorrowTotals = useMemo(() => summarize(tomorrowRows), [tomorrowRows]);
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb]">
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+    <div className="min-h-screen bg-[#e3ebf5]">
+      <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 shadow-sm backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-xs font-extrabold text-white shadow-sm shadow-blue-600/20">

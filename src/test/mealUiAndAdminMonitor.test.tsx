@@ -307,4 +307,22 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     expect(screen.getByText('Today Lunch: OFF')).toBeInTheDocument();
     expect(screen.getByText('Today Dinner: OFF')).toBeInTheDocument();
   });
+
+  it('displays dynamic cut-off reset time from Meal Automation settings instead of hardcoded 12:00 AM', () => {
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={{
+          ...DEFAULT_AUTOMATION_SETTINGS,
+          reset_time: '23:00:00',
+          activation_time: '09:00:00',
+        }}
+        initialMeals={[]}
+        nowOverride={new Date('2026-12-01T15:00:00+06:00')}
+      />
+    );
+
+    expect(screen.getByText(/Cut-off at 11:00 PM/i)).toBeInTheDocument();
+    expect(screen.getByText(/Locked after 11:00 PM/i)).toBeInTheDocument();
+  });
 });

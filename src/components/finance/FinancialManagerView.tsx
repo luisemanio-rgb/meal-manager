@@ -546,16 +546,16 @@ export const FinancialManagerView: React.FC = () => {
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-blue-600 bg-white shadow-sm">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Mess Meals
             </CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
+            <CardTitle className="text-2xl font-bold tabular-nums text-slate-900">
               {totals.totalMeals}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-slate-500">
+          <CardContent className="text-xs text-slate-600">
             {mealRateMode === 'fixed' ? (
               <>
                 Fixed: Lunch <strong className="text-slate-900">{formatBDT(Number(fixedLunchRate))}</strong>{' '}
@@ -569,33 +569,33 @@ export const FinancialManagerView: React.FC = () => {
             )}
           </CardContent>
         </Card>
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-amber-500 bg-white shadow-sm">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Expenses
             </CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
+            <CardTitle className="text-2xl font-bold tabular-nums text-slate-900">
               {formatBDT(totals.totalExpenses)}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-slate-500">
+          <CardContent className="text-xs text-slate-600">
             Bazar: {formatBDT(totals.totalBazar)} · Shared: {formatBDT(totals.totalUtility)}
           </CardContent>
         </Card>
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-emerald-500 bg-white shadow-sm">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Deposits (জমা)
             </CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums text-emerald-700">
+            <CardTitle className="text-2xl font-bold tabular-nums text-emerald-600">
               {formatBDT(totals.totalDeposits)}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-slate-500">
+          <CardContent className="text-xs text-slate-600">
             Cash Balance: <strong className="text-slate-900">{formatBDT(totals.cashBalance)}</strong>
           </CardContent>
         </Card>
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-indigo-600 bg-white shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
               Settlement Summary

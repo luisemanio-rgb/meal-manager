@@ -62,7 +62,7 @@ export const MemberDashboardPage: React.FC = () => {
             Monthly Summary ({monthKey})
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
+            <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-blue-600 bg-white shadow-sm">
               <CardHeader className="pb-2">
                 <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Meals This Month
@@ -71,12 +71,12 @@ export const MemberDashboardPage: React.FC = () => {
                   {summary?.my_meals ?? 0}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-slate-500">
-                Rate: <strong className="text-slate-800">{formatBDT(summary?.meal_rate ?? 0)}</strong> · 2 PM / 8 PM BD
+              <CardContent className="text-xs text-slate-600">
+                Rate: <strong className="text-slate-900">{formatBDT(summary?.meal_rate ?? 0)}</strong> · 2 PM / 8 PM BD
               </CardContent>
             </Card>
 
-            <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
+            <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-emerald-500 bg-white shadow-sm">
               <CardHeader className="pb-2">
                 <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Total Deposit (জমা)
@@ -85,12 +85,12 @@ export const MemberDashboardPage: React.FC = () => {
                   {formatBDT(summary?.my_total_deposit ?? 0)}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-slate-500">
+              <CardContent className="text-xs text-slate-600">
                 Verified cash &amp; online deposits
               </CardContent>
             </Card>
 
-            <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
+            <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-amber-500 bg-white shadow-sm">
               <CardHeader className="pb-2">
                 <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Total Expense (খরচ)
@@ -99,7 +99,7 @@ export const MemberDashboardPage: React.FC = () => {
                   {formatBDT(summary?.my_total_expense ?? 0)}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-slate-500">
+              <CardContent className="text-xs text-slate-600">
                 Meals ({formatBDT(summary?.my_meal_cost ?? 0)}) + Shared (
                 {formatBDT(summary?.my_shared_cost ?? 0)})
               </CardContent>
