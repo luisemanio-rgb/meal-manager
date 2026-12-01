@@ -1,20 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, Shield } from 'lucide-react';
+import { Loader2, Shield, Trash2 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/contexts/AuthContext';
-import { adminUpdateMemberAccess, fetchAllProfiles } from '@/services/mealApi';
+import {
+  adminDeleteMember,
+  adminUpdateMemberAccess,
+  fetchAllProfiles,
+} from '@/services/mealApi';
 import type { Profile, UserRole } from '@/types/database';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export const AdminMembersPage: React.FC = () => {
   const { profile: currentAdmin } = useAuth();
   const [members, setMembers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -50,6 +63,23 @@ export const AdminMembersPage: React.FC = () => {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to update member access.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await adminDeleteMember(deleteTarget.id);
+      setSuccessMsg(`Deleted member account "${deleteTarget.full_name}" permanently.`);
+      setDeleteTarget(null);
+      await loadMembers();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete member.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -92,7 +122,7 @@ export const AdminMembersPage: React.FC = () => {
                       <th className="py-2 pr-4">Room / Phone</th>
                       <th className="py-2 pr-4">Role</th>
                       <th className="py-2 pr-4">Status</th>
-                      <th className="py-2 text-right">Statement</th>
+                      <th className="py-2 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -148,9 +178,24 @@ export const AdminMembersPage: React.FC = () => {
                             </button>
                           </td>
                           <td className="py-3 text-right">
-                            <Button variant="outline" size="sm" asChild>
-                              <Link to={`/admin/members/${m.id}`}>View Statement</Link>
-                            </Button>
+                            <div className="inline-flex items-center gap-2">
+                              <Button variant="outline" size="sm" asChild>
+                                <Link to={`/admin/members/${m.id}`}>View Statement</Link>
+                              </Button>
+                              {!isSelf && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  aria-label={`Delete ${m.full_name}`}
+                                  onClick={() => setDeleteTarget(m)}
+                                  className="border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                >
+                                  <Trash2 className="mr-1 h-3.5 w-3.5" />
+                                  Delete
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -162,6 +207,52 @@ export const AdminMembersPage: React.FC = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Delete Member Confirmation Dialog */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900">
+              Delete Member Account?
+            </DialogTitle>
+            <DialogDescription className="text-sm text-slate-600">
+              Permanently delete <strong>{deleteTarget?.full_name}</strong> ({deleteTarget?.email})?
+              This removes their login access, meal history, and deposit records permanently and
+              cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete Permanently'
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

@@ -509,3 +509,11 @@ export async function updateOwnProfile(
   if (error) throw new Error(error.message);
   return data as Profile;
 }
+
+export async function adminDeleteMember(memberId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('admin_delete_member', {
+    p_member_id: memberId,
+  });
+  if (error) throw new Error(error.message);
+}
