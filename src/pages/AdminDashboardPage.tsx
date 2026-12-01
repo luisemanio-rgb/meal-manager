@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, Search, Settings } from 'lucide-react';
+import { Bell, Calendar, Globe, RefreshCw, RotateCcw, Search, Settings } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import {
   DEFAULT_AUTOMATION_SETTINGS,
@@ -220,37 +220,134 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Automation Status Summary Bar */}
-        <Card className="rounded-2xl border-slate-200/90 bg-white shadow-sm">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-                <span>Automation:</span>
-                <Badge variant={schedule.automationEnabled ? 'success' : 'warning'} className="rounded-full px-2 py-0 text-[11px]">
-                  {schedule.automationEnabled ? 'ON' : 'OFF'}
-                </Badge>
+        {/* Automation Status Summary Banner */}
+        <div
+          className={`relative rounded-2xl p-[1.5px] shadow-lg transition-all ${
+            schedule.automationEnabled
+              ? 'bg-gradient-to-r from-emerald-400/90 via-cyan-400/75 to-blue-500/90 shadow-emerald-950/15'
+              : 'bg-gradient-to-r from-amber-400/90 via-orange-400/75 to-rose-500/90 shadow-amber-950/15'
+          }`}
+        >
+          <div className="relative overflow-hidden rounded-[15px] bg-gradient-to-br from-[#061823] via-[#091936] to-[#0b2369] px-5 py-4 text-white sm:px-6 sm:py-5">
+            {/* Ambient edge glows matching the neon glass frame */}
+            <div
+              className={`pointer-events-none absolute -left-10 -top-10 h-44 w-44 rounded-full blur-3xl ${
+                schedule.automationEnabled ? 'bg-emerald-500/20' : 'bg-amber-500/20'
+              }`}
+            />
+            <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-56 rounded-full bg-blue-500/25 blur-3xl" />
+
+            <div className="relative z-10 space-y-4">
+              {/* Top Row: Automation status + Reset/Lock + Opens + Timezone */}
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+                {/* Automation ON/OFF */}
+                <div className="flex items-center gap-4">
+                  <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 ${
+                      schedule.automationEnabled
+                        ? 'border-emerald-400 bg-emerald-500/15 text-white shadow-[0_0_22px_rgba(16,185,129,0.45)]'
+                        : 'border-amber-400 bg-amber-500/15 text-amber-100 shadow-[0_0_22px_rgba(245,158,11,0.4)]'
+                    }`}
+                  >
+                    <Settings className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 text-lg font-bold tracking-tight sm:text-xl">
+                      <span className="text-white">Automation:</span>
+                      <span
+                        className={
+                          schedule.automationEnabled ? 'text-emerald-400' : 'text-amber-400'
+                        }
+                      >
+                        {schedule.automationEnabled ? 'ON' : 'OFF'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-300 sm:text-sm">
+                      <span>
+                        {schedule.automationEnabled
+                          ? 'System is running smoothly'
+                          : 'Automatic schedule is paused'}
+                      </span>
+                      <span
+                        className={`inline-block h-2 w-2 rounded-full ${
+                          schedule.automationEnabled
+                            ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                            : 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                        }`}
+                      />
+                    </p>
+                  </div>
+                </div>
+
+                {/* Metrics with vertical dividers */}
+                <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-3.5 sm:grid-cols-3 lg:flex lg:flex-1 lg:items-center lg:justify-around lg:gap-0 lg:border-t-0 lg:pt-0">
+                  <div className="hidden h-12 w-px bg-white/15 lg:block" />
+
+                  <div className="flex flex-col items-start gap-1">
+                    <RotateCcw className="h-5 w-5 text-blue-400 drop-shadow-[0_0_8px_rgba(96,165,250,0.45)]" />
+                    <span className="text-xs font-medium text-slate-300">Reset/Lock</span>
+                    <strong className="text-base font-bold tracking-tight text-white tabular-nums">
+                      {schedule.resetTimeLabel}
+                    </strong>
+                  </div>
+
+                  <div className="hidden h-12 w-px bg-white/15 lg:block" />
+
+                  <div className="flex flex-col items-start gap-1">
+                    <Calendar className="h-5 w-5 text-indigo-400 drop-shadow-[0_0_8px_rgba(129,140,248,0.45)]" />
+                    <span className="text-xs font-medium text-slate-300">Opens</span>
+                    <strong className="text-base font-bold tracking-tight text-white tabular-nums">
+                      {schedule.activationTimeLabel}
+                    </strong>
+                  </div>
+
+                  <div className="hidden h-12 w-px bg-white/15 lg:block" />
+
+                  <div className="flex flex-col items-start gap-1">
+                    <Globe className="h-5 w-5 text-sky-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]" />
+                    <span className="text-xs font-medium text-slate-300">Timezone</span>
+                    <strong className="text-base font-bold tracking-tight text-white">
+                      {schedule.timezoneLabel}
+                    </strong>
+                  </div>
+                </div>
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600">
-                <span>Reset / Lock:</span>
-                <strong className="font-semibold text-slate-900">{schedule.resetTimeLabel}</strong>
-              </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600">
-                <span>Opens:</span>
-                <strong className="font-semibold text-slate-900">{schedule.activationTimeLabel}</strong>
-              </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600">
-                <span>Timezone:</span>
-                <strong className="font-semibold text-slate-900">{schedule.timezoneLabel}</strong>
+
+              {/* Bottom Highlight Notice Strip */}
+              <div
+                className={`relative flex items-center gap-3.5 overflow-hidden rounded-xl border px-4 py-2.5 ${
+                  schedule.isOpen
+                    ? 'border-emerald-400/55 bg-gradient-to-r from-emerald-500/15 via-emerald-950/35 to-teal-500/20'
+                    : schedule.reason === 'admin_disabled'
+                      ? 'border-rose-400/60 bg-gradient-to-r from-rose-500/15 via-rose-950/35 to-amber-500/15'
+                      : 'border-amber-400/65 bg-gradient-to-r from-amber-500/15 via-amber-900/20 to-amber-500/20'
+                }`}
+              >
+                <Bell
+                  className={`h-5 w-5 shrink-0 ${
+                    schedule.isOpen
+                      ? 'fill-emerald-400/25 text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.45)]'
+                      : schedule.reason === 'admin_disabled'
+                        ? 'fill-rose-400/25 text-rose-400 drop-shadow-[0_0_8px_rgba(251,113,133,0.45)]'
+                        : 'fill-amber-400 text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]'
+                  }`}
+                />
+                <span className="h-5 w-px shrink-0 bg-white/20" />
+                <p
+                  className={`text-sm font-medium ${
+                    schedule.isOpen
+                      ? 'text-emerald-100'
+                      : schedule.reason === 'admin_disabled'
+                        ? 'text-rose-100'
+                        : 'text-amber-100'
+                  }`}
+                >
+                  {schedule.statusMessage}
+                </p>
               </div>
             </div>
-            <Badge
-              variant={schedule.isOpen ? 'success' : 'warning'}
-              className="w-fit shrink-0 rounded-full px-3 py-1 text-xs font-semibold"
-            >
-              {schedule.statusMessage}
-            </Badge>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
         {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
         {feedback && <Alert variant="success">{feedback}</Alert>}
