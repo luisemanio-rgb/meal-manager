@@ -221,6 +221,8 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
 
     // Total Meals Today = 4
     expect(screen.getByText('4')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Member A Lunch toggle' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Member B Lunch toggle' })).not.toBeChecked();
 
     // Refresh / update => Total Meals Today updates to 5
     await user.click(screen.getByRole('button', { name: /refresh/i }));

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, Settings } from 'lucide-react';
+import { RefreshCw, Search, Settings } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import {
   DEFAULT_AUTOMATION_SETTINGS,
@@ -23,10 +23,51 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+
+interface MealPillToggleProps {
+  status: MealStatus;
+  disabled?: boolean;
+  label: string;
+  onToggle: (nextStatus: MealStatus) => void;
+}
+
+const MealPillToggle: React.FC<MealPillToggleProps> = ({ status, disabled, label, onToggle }) => {
+  const isOn = status === 'ON';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isOn}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onToggle(isOn ? 'OFF' : 'ON')}
+      className={`relative inline-flex h-8 w-[72px] shrink-0 items-center rounded-full p-1 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${
+        isOn
+          ? 'bg-emerald-500 shadow-inner'
+          : 'bg-slate-200 ring-1 ring-inset ring-slate-300/80 shadow-inner'
+      }`}
+    >
+      <span
+        className={`h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+          isOn ? 'translate-x-0' : 'translate-x-10'
+        }`}
+      />
+      <span
+        className={`pointer-events-none absolute text-[11px] font-bold tracking-wide transition-colors ${
+          isOn ? 'right-2.5 text-white' : 'left-2.5 text-slate-500'
+        }`}
+      >
+        {isOn ? 'ON' : 'OFF'}
+      </span>
+    </button>
+  );
+};
 
 export const AdminDashboardPage: React.FC = () => {
   const [settings, setSettings] = useState<MealAutomationSettings>(DEFAULT_AUTOMATION_SETTINGS);
   const [rows, setRows] = useState<DailyMealSheetRow[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -210,52 +251,52 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Real-Time Meal Count Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Total Lunch ON
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+              <CardTitle className="text-3xl font-bold tabular-nums text-emerald-600">
                 {counts.lunchOn}
               </CardTitle>
             </CardHeader>
           </Card>
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Total Lunch OFF
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-slate-600">
+              <CardTitle className="text-3xl font-bold tabular-nums text-slate-600">
                 {counts.lunchOff}
               </CardTitle>
             </CardHeader>
           </Card>
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Total Dinner ON
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+              <CardTitle className="text-3xl font-bold tabular-nums text-blue-600">
                 {counts.dinnerOn}
               </CardTitle>
             </CardHeader>
           </Card>
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Total Dinner OFF
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-slate-600">
+              <CardTitle className="text-3xl font-bold tabular-nums text-slate-600">
                 {counts.dinnerOff}
               </CardTitle>
             </CardHeader>
           </Card>
-          <Card className="border-emerald-200 bg-emerald-50/50 shadow-sm">
+          <Card className="rounded-2xl border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/20">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
                 Total Meals Today
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+              <CardTitle className="text-3xl font-bold tabular-nums text-white">
                 {counts.totalMeals}
               </CardTitle>
             </CardHeader>
@@ -263,21 +304,31 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Real-Time Attendance Table */}
-        <Card className="border-slate-200 bg-white shadow-sm">
-          <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
+        <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 sm:flex-row">
             <div>
-              <CardTitle className="text-base font-semibold text-slate-900">
+              <CardTitle className="text-base font-bold text-slate-900">
                 Today&apos;s Meal Attendance ({schedule.localDate})
               </CardTitle>
               <CardDescription>
-                Updates immediately via Supabase Realtime when members toggle meals. Click ON/OFF to
-                override a member&apos;s meal.
+                Toggle the Lunch or Dinner switch on any member&apos;s row to override their meal immediately.
               </CardDescription>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-52">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  type="search"
+                  placeholder="Search member or floor..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-8 text-xs focus:bg-white"
+                />
+              </div>
               <Button
                 variant="outline"
                 size="sm"
+                className="rounded-xl"
                 disabled={busyKey !== null}
                 onClick={() => void handleBulkToday('lunch', 'ON')}
               >
@@ -286,6 +337,7 @@ export const AdminDashboardPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
+                className="rounded-xl"
                 disabled={busyKey !== null}
                 onClick={() => void handleBulkToday('lunch', 'OFF')}
               >
@@ -294,6 +346,7 @@ export const AdminDashboardPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
+                className="rounded-xl"
                 disabled={busyKey !== null}
                 onClick={() => void handleBulkToday('dinner', 'ON')}
               >
@@ -302,6 +355,7 @@ export const AdminDashboardPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
+                className="rounded-xl"
                 disabled={busyKey !== null}
                 onClick={() => void handleBulkToday('dinner', 'OFF')}
               >
@@ -310,80 +364,57 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </CardHeader>
 
-          <CardContent>
+          <CardContent className="pt-4">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-left text-xs uppercase text-muted-foreground">
-                    <th className="py-2.5 pr-4">Member</th>
-                    <th className="py-2.5 pr-4">Lunch</th>
-                    <th className="py-2.5 pr-4">Dinner</th>
-                    <th className="py-2.5 text-right">Today&apos;s Meals</th>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="rounded-l-lg px-3 py-2.5">Member</th>
+                    <th className="px-3 py-2.5">Lunch</th>
+                    <th className="px-3 py-2.5">Dinner</th>
+                    <th className="rounded-r-lg px-3 py-2.5 text-right">Today&apos;s Meals</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {rows.map((row) => {
+                <tbody className="divide-y divide-slate-100">
+                  {rows
+                    .filter((row) => {
+                      const q = searchQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        row.full_name.toLowerCase().includes(q) ||
+                        (row.room_number ?? '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((row) => {
                     const dayMeals =
                       (row.lunch_status === 'ON' ? 1 : 0) + (row.dinner_status === 'ON' ? 1 : 0);
                     return (
-                      <tr key={row.member_id} className="hover:bg-muted/40">
-                        <td className="py-3 pr-4">
-                          <div className="font-medium">{row.full_name}</div>
+                      <tr key={row.member_id} className="transition-colors hover:bg-slate-50/80">
+                        <td className="px-3 py-3">
+                          <div className="font-semibold text-slate-900">{row.full_name}</div>
                           {row.room_number && (
-                            <div className="text-xs text-muted-foreground">{row.room_number}</div>
+                            <div className="text-xs text-slate-500">Floor/Room: {row.room_number}</div>
                           )}
                         </td>
-                        <td className="py-3 pr-4">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Badge
-                              variant={row.lunch_status === 'ON' ? 'success' : 'secondary'}
-                              className="w-11 justify-center"
-                            >
-                              {row.lunch_status}
-                            </Badge>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 px-2 text-xs"
-                              disabled={busyKey === `${row.member_id}-lunch`}
-                              onClick={() =>
-                                void handleAdminToggleMember(
-                                  row,
-                                  'lunch',
-                                  row.lunch_status === 'ON' ? 'OFF' : 'ON'
-                                )
-                              }
-                            >
-                              Set {row.lunch_status === 'ON' ? 'OFF' : 'ON'}
-                            </Button>
-                          </div>
+                        <td className="px-3 py-3">
+                          <MealPillToggle
+                            status={row.lunch_status}
+                            label={`${row.full_name} Lunch toggle`}
+                            disabled={busyKey === `${row.member_id}-lunch`}
+                            onToggle={(next) => void handleAdminToggleMember(row, 'lunch', next)}
+                          />
                         </td>
-                        <td className="py-3 pr-4">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Badge
-                              variant={row.dinner_status === 'ON' ? 'success' : 'secondary'}
-                              className="w-11 justify-center"
-                            >
-                              {row.dinner_status}
-                            </Badge>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 px-2 text-xs"
-                              disabled={busyKey === `${row.member_id}-dinner`}
-                              onClick={() =>
-                                void handleAdminToggleMember(
-                                  row,
-                                  'dinner',
-                                  row.dinner_status === 'ON' ? 'OFF' : 'ON'
-                                )
-                              }
-                            >
-                              Set {row.dinner_status === 'ON' ? 'OFF' : 'ON'}
-                            </Button>
-                          </div>
+                        <td className="px-3 py-3">
+                          <MealPillToggle
+                            status={row.dinner_status}
+                            label={`${row.full_name} Dinner toggle`}
+                            disabled={busyKey === `${row.member_id}-dinner`}
+                            onToggle={(next) => void handleAdminToggleMember(row, 'dinner', next)}
+                          />
                         </td>
-                        <td className="py-3 text-right font-semibold">{dayMeals}</td>
+                        <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
+                          {dayMeals}
+                        </td>
                       </tr>
                     );
                   })}
