@@ -453,3 +453,5 @@ ALTER TABLE public.deposits DROP CONSTRAINT IF EXISTS deposits_payment_method_ch
 ALTER TABLE public.deposits
   ADD CONSTRAINT deposits_payment_method_check
   CHECK (payment_method IN ('cash', 'online', 'bkash', 'nagad', 'bank', 'other'));
+
+NOTIFY pgrst, 'reload schema';
