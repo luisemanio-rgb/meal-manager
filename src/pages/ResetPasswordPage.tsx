@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export const ResetPasswordPage: React.FC = () => {
-  const { user, updatePassword } = useAuth();
+  const { user, loading, updatePassword } = useAuth();
   const navigate = useNavigate();
 
   const [newPassword, setNewPassword] = useState('');
@@ -55,11 +55,15 @@ export const ResetPasswordPage: React.FC = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!user && (
-            <Alert variant="warning">
-              Open this page directly from the password reset link sent to your email so your
-              recovery session is active.
-            </Alert>
+          {loading ? (
+            <Alert>Verifying password reset link...</Alert>
+          ) : (
+            !user && (
+              <Alert variant="warning">
+                Open this page directly from the password reset link sent to your email so your
+                recovery session is active.
+              </Alert>
+            )
           )}
           {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
           {successMsg && (

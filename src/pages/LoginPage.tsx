@@ -21,8 +21,15 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export const LoginPage: React.FC = () => {
-  const { user, profile, configured, signInWithPortal, signUpMember, sendPasswordReset } =
-    useAuth();
+  const {
+    user,
+    profile,
+    configured,
+    isRecoveryMode,
+    signInWithPortal,
+    signUpMember,
+    sendPasswordReset,
+  } = useAuth();
   const navigate = useNavigate();
 
   const [portal, setPortal] = useState<LoginPortal>('member');
@@ -39,10 +46,14 @@ export const LoginPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isRecoveryMode) {
+      navigate('/reset-password', { replace: true });
+      return;
+    }
     if (user && profile) {
       navigate(getDefaultRouteForRole(profile.role), { replace: true });
     }
-  }, [user, profile, navigate]);
+  }, [user, profile, isRecoveryMode, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

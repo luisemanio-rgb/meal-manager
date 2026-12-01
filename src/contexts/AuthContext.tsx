@@ -87,6 +87,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const init = async () => {
       try {
+        // Handle recovery hash/query links cleanly before HashRouter overwrites URL
+        const rawHash = window.location.hash;
+        if (rawHash.includes('type=recovery')) {
+          setIsRecoveryMode(true);
+        }
+
         const {
           data: { session: currentSession },
         } = await supabase.auth.getSession();
@@ -245,7 +251,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const sendPasswordReset = useCallback(async (email: string) => {
     const supabase = getSupabaseClient();
-    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}#/reset-password`;
+    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
       redirectTo,
     });
