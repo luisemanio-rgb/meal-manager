@@ -87,9 +87,17 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const schedule = useMemo(() => evaluateMealSchedule(settings, now), [settings, now]);
+  const tomorrowDate = useMemo(
+    () => addDaysToDateStr(schedule.localDate, 1),
+    [schedule.localDate]
+  );
   const todayMeals = useMemo(
     () => resolveMemberDailyMeals(meals, schedule.localDate, mealMode),
     [meals, schedule.localDate, mealMode]
+  );
+  const tomorrowMeals = useMemo(
+    () => resolveMemberDailyMeals(meals, tomorrowDate, mealMode),
+    [meals, tomorrowDate, mealMode]
   );
 
   // Date-range scheduler form
@@ -112,12 +120,17 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
       const cfg = await fetchAutomationSettings();
       setSettings(cfg);
       const evalSched = evaluateMealSchedule(cfg, nowOverride ?? new Date());
-      const [monthMeals, recentLogs, upcomingSchedules] = await Promise.all([
+      const nextDate = addDaysToDateStr(evalSched.localDate, 1);
+      const nextMonthKey = nextDate.slice(0, 7);
+      const [monthMeals, nextMonthMeals, recentLogs, upcomingSchedules] = await Promise.all([
         fetchMyMealsForMonth(memberId, evalSched.monthKey),
+        nextMonthKey !== evalSched.monthKey
+          ? fetchMyMealsForMonth(memberId, nextMonthKey)
+          : Promise.resolve([] as MealRecord[]),
         fetchMyMealLogs(memberId, 6),
         fetchMyMealSchedules(memberId).catch(() => [] as MemberMealSchedule[]),
       ]);
-      setMeals(monthMeals);
+      setMeals([...monthMeals, ...nextMonthMeals]);
       setLogs(recentLogs);
       setSavedSchedules(upcomingSchedules);
     } catch (err) {
@@ -186,14 +199,14 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
 
       setMeals((prev) => {
         const filtered = prev.filter(
-          (m) => !(m.meal_date === schedule.localDate && m.session === session)
+          (m) => !(m.meal_date === tomorrowDate && m.session === session)
         );
         return [
           ...filtered,
           {
-            id: `${memberId}-${schedule.localDate}-${session}`,
+            id: `${memberId}-${tomorrowDate}-${session}`,
             member_id: memberId,
-            meal_date: schedule.localDate,
+            meal_date: tomorrowDate,
             session,
             status: nextStatus,
             updated_by: memberId,
@@ -205,7 +218,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
 
       const sessionLabel = session === 'lunch' ? 'Lunch' : 'Dinner';
       setConfirmation(
-        `${sessionLabel} updated to ${nextStatus} for ${schedule.localDate} at ${schedule.formattedTime} (${schedule.timezoneLabel}).`
+        `${sessionLabel} updated to ${nextStatus} for ${tomorrowDate} (tomorrow) at ${schedule.formattedTime} (${schedule.timezoneLabel}). Locks permanently at 12:00 AM midnight.`
       );
       if (!initialSettings) {
         await loadData();
@@ -233,13 +246,13 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
       }
 
       setMeals((prev) => {
-        const filtered = prev.filter((m) => m.meal_date !== schedule.localDate);
+        const filtered = prev.filter((m) => m.meal_date !== tomorrowDate);
         return [
           ...filtered,
           {
-            id: `${memberId}-${schedule.localDate}-lunch`,
+            id: `${memberId}-${tomorrowDate}-lunch`,
             member_id: memberId,
-            meal_date: schedule.localDate,
+            meal_date: tomorrowDate,
             session: 'lunch',
             status: nextStatus,
             updated_by: memberId,
@@ -247,9 +260,9 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             updated_at: new Date().toISOString(),
           },
           {
-            id: `${memberId}-${schedule.localDate}-dinner`,
+            id: `${memberId}-${tomorrowDate}-dinner`,
             member_id: memberId,
-            meal_date: schedule.localDate,
+            meal_date: tomorrowDate,
             session: 'dinner',
             status: nextStatus,
             updated_by: memberId,
@@ -260,7 +273,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
       });
 
       setConfirmation(
-        `Both Lunch & Dinner updated to ${nextStatus} for ${schedule.localDate} at ${schedule.formattedTime}.`
+        `Both Lunch & Dinner updated to ${nextStatus} for ${tomorrowDate} (tomorrow) at ${schedule.formattedTime}. Locks permanently at 12:00 AM.`
       );
       if (!initialSettings) {
         await loadData();
@@ -349,12 +362,12 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
         ? 'success'
         : 'warning';
 
-  const bothOn = todayMeals.lunch === 'ON' && todayMeals.dinner === 'ON';
-  const bothOff = todayMeals.lunch === 'OFF' && todayMeals.dinner === 'OFF';
+  const bothOn = tomorrowMeals.lunch === 'ON' && tomorrowMeals.dinner === 'ON';
+  const bothOff = tomorrowMeals.lunch === 'OFF' && tomorrowMeals.dinner === 'OFF';
 
   return (
     <div className="space-y-5">
-      <Card className="overflow-hidden border-slate-200 bg-white shadow-sm">
+      <Card className="overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-sm">
         <CardHeader className="border-b border-slate-100 bg-slate-50/70 pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -458,12 +471,37 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             </div>
           </div>
 
-          {/* Quick Both Meals Action */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+          {/* Today's Locked Meals Strip (Permanent after 12:00 AM midnight) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-100/75 p-3.5">
+            <div className="flex items-start gap-2.5">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Today ({schedule.localDate}) — Permanently Locked
+                </p>
+                <p className="text-xs text-slate-500">
+                  Locked at 12:00 AM midnight · Lunch deducts at 2:00 PM · Dinner deducts at 8:00 PM
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={todayMeals.lunch === 'ON' ? 'success' : 'secondary'}>
+                Today Lunch: {todayMeals.lunch}
+              </Badge>
+              <Badge variant={todayMeals.dinner === 'ON' ? 'success' : 'secondary'}>
+                Today Dinner: {todayMeals.dinner}
+              </Badge>
+            </div>
+          </div>
+
+          {/* Quick Both Meals Action for TOMORROW */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200/70 bg-blue-50/40 p-3.5">
             <div>
-              <p className="text-sm font-semibold text-slate-900">Both Meals (Lunch + Dinner)</p>
-              <p className="text-xs text-slate-500">
-                Turn both Lunch and Dinner ON or OFF together in one tap.
+              <p className="text-sm font-semibold text-slate-900">
+                Tomorrow&apos;s Meals ({tomorrowDate}) — Cut-off Tonight 12:00 AM
+              </p>
+              <p className="text-xs text-slate-600">
+                Set your Lunch &amp; Dinner for tomorrow before midnight. After 12:00 AM, changes lock permanently.
               </p>
             </div>
             <div className="flex gap-2" role="group" aria-label="Both meals control">
@@ -491,28 +529,28 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             </div>
           </div>
 
-          {/* Lunch & Dinner Individual Controls */}
+          {/* Lunch & Dinner Individual Controls for TOMORROW */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <h4 className="font-semibold text-slate-900">Lunch</h4>
-                  <p className="text-xs text-slate-500">Daytime session</p>
+                  <h4 className="font-semibold text-slate-900">Tomorrow&apos;s Lunch ({tomorrowDate})</h4>
+                  <p className="text-xs text-slate-500">Daytime session · Deducts 2:00 PM</p>
                 </div>
-                <Badge variant={todayMeals.lunch === 'ON' ? 'success' : 'secondary'}>
-                  {todayMeals.lunch}
+                <Badge variant={tomorrowMeals.lunch === 'ON' ? 'success' : 'secondary'}>
+                  {tomorrowMeals.lunch}
                 </Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="Lunch control">
                 <Button
                   type="button"
-                  variant={todayMeals.lunch === 'ON' ? 'default' : 'outline'}
+                  variant={tomorrowMeals.lunch === 'ON' ? 'default' : 'outline'}
                   disabled={!schedule.isOpen || savingAction !== null}
                   onClick={() => void handleToggle('lunch', 'ON')}
                   aria-label="Lunch ON"
                   className={
-                    todayMeals.lunch === 'ON'
+                    tomorrowMeals.lunch === 'ON'
                       ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                       : ''
                   }
@@ -521,7 +559,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                 </Button>
                 <Button
                   type="button"
-                  variant={todayMeals.lunch === 'OFF' ? 'destructive' : 'outline'}
+                  variant={tomorrowMeals.lunch === 'OFF' ? 'destructive' : 'outline'}
                   disabled={!schedule.isOpen || savingAction !== null}
                   onClick={() => void handleToggle('lunch', 'OFF')}
                   aria-label="Lunch OFF"
@@ -534,23 +572,23 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <h4 className="font-semibold text-slate-900">Dinner</h4>
-                  <p className="text-xs text-slate-500">Night session</p>
+                  <h4 className="font-semibold text-slate-900">Tomorrow&apos;s Dinner ({tomorrowDate})</h4>
+                  <p className="text-xs text-slate-500">Night session · Deducts 8:00 PM</p>
                 </div>
-                <Badge variant={todayMeals.dinner === 'ON' ? 'success' : 'secondary'}>
-                  {todayMeals.dinner}
+                <Badge variant={tomorrowMeals.dinner === 'ON' ? 'success' : 'secondary'}>
+                  {tomorrowMeals.dinner}
                 </Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="Dinner control">
                 <Button
                   type="button"
-                  variant={todayMeals.dinner === 'ON' ? 'default' : 'outline'}
+                  variant={tomorrowMeals.dinner === 'ON' ? 'default' : 'outline'}
                   disabled={!schedule.isOpen || savingAction !== null}
                   onClick={() => void handleToggle('dinner', 'ON')}
                   aria-label="Dinner ON"
                   className={
-                    todayMeals.dinner === 'ON'
+                    tomorrowMeals.dinner === 'ON'
                       ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                       : ''
                   }
@@ -559,7 +597,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                 </Button>
                 <Button
                   type="button"
-                  variant={todayMeals.dinner === 'OFF' ? 'destructive' : 'outline'}
+                  variant={tomorrowMeals.dinner === 'OFF' ? 'destructive' : 'outline'}
                   disabled={!schedule.isOpen || savingAction !== null}
                   onClick={() => void handleToggle('dinner', 'OFF')}
                   aria-label="Dinner OFF"
@@ -638,7 +676,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
               <Input
                 id="sched-start"
                 type="date"
-                min={schedule.localDate}
+                min={tomorrowDate}
                 required
                 value={schedStart}
                 onChange={(e) => {

@@ -76,7 +76,7 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
       persistedMeals.push({
         id: `m-${session}`,
         member_id: 'm1',
-        meal_date: '2026-12-01',
+        meal_date: '2026-12-02',
         session,
         status,
         updated_by: 'm1',
@@ -96,10 +96,11 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     );
 
     expect(screen.getByText('Meal selection is now available.')).toBeInTheDocument();
+    expect(screen.getByText(/Today \(2026-12-01\) — Permanently Locked/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Lunch ON' }));
     expect(onToggle).toHaveBeenCalledWith('lunch', 'ON');
-    expect(screen.getByText(/Lunch updated to ON for 2026-12-01/i)).toBeInTheDocument();
+    expect(screen.getByText(/Lunch updated to ON for 2026-12-02/i)).toBeInTheDocument();
 
     // Simulate page refresh by unmounting and remounting with persisted DB rows
     unmount();
