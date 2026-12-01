@@ -57,7 +57,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .eq('id', userId)
       .single();
 
-    if (error || !data) {
+    if (error) {
+      if (error.code === 'PGRST116') {
+        return null;
+      }
+      throw new Error(`Database permission error (${error.code}): ${error.message}`);
+    }
+    if (!data) {
       return null;
     }
     return data as Profile;
@@ -90,16 +96,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(currentSession?.user ?? null);
 
         if (currentSession?.user) {
-          const p = await fetchProfile(currentSession.user.id);
-          if (mounted) {
-            if (p && !p.is_active) {
-              await supabase.auth.signOut();
-              setSession(null);
-              setUser(null);
-              setProfile(null);
-            } else {
-              setProfile(p);
+          try {
+            const p = await fetchProfile(currentSession.user.id);
+            if (mounted) {
+              if (p && !p.is_active) {
+                await supabase.auth.signOut();
+                setSession(null);
+                setUser(null);
+                setProfile(null);
+              } else {
+                setProfile(p);
+              }
             }
+          } catch {
+            if (mounted) setProfile(null);
           }
         }
       } finally {
@@ -120,16 +130,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(nextSession?.user ?? null);
 
       if (nextSession?.user) {
-        const p = await fetchProfile(nextSession.user.id);
-        if (mounted) {
-          if (p && !p.is_active) {
-            await supabase.auth.signOut();
-            setSession(null);
-            setUser(null);
-            setProfile(null);
-          } else {
-            setProfile(p);
+        try {
+          const p = await fetchProfile(nextSession.user.id);
+          if (mounted) {
+            if (p && !p.is_active) {
+              await supabase.auth.signOut();
+              setSession(null);
+              setUser(null);
+              setProfile(null);
+            } else {
+              setProfile(p);
+            }
           }
+        } catch {
+          if (mounted) setProfile(null);
         }
       } else {
         setProfile(null);
