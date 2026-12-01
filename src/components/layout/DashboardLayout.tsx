@@ -126,6 +126,13 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
             </div>
 
             <div className="flex items-center gap-2.5">
+              {profile.avatar_url ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={profile.full_name}
+                  className="hidden h-8 w-8 rounded-full border border-slate-200 object-cover sm:block"
+                />
+              ) : null}
               <div className="hidden text-right sm:block">
                 <div className="text-sm font-semibold leading-tight text-slate-900">{profile.full_name}</div>
                 <div className="text-xs text-slate-500">{profile.email}</div>
@@ -177,38 +184,45 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
           </nav>
         </aside>
 
-        {/* Mobile Drawer */}
+        {/* Mobile Drawer (Fixed below sticky top header so it works at any scroll position) */}
         {mobileOpen && (
-          <div className="border-b border-slate-800 bg-slate-900 p-3 text-slate-200 lg:hidden">
-            <div className="mb-2 flex items-center gap-1.5 px-2 text-xs text-slate-300">
-              <Clock className="h-3.5 w-3.5 text-blue-400" />
-              <span>
-                Bangladesh Time: {dhakaClock.formattedTime} ({dhakaClock.localDate})
-              </span>
+          <>
+            <div
+              className="fixed inset-0 top-16 z-30 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+              onClick={() => setMobileOpen(false)}
+              aria-hidden="true"
+            />
+            <div className="fixed inset-x-0 top-16 z-40 max-h-[calc(100vh-4rem)] overflow-y-auto border-b border-slate-800 bg-slate-900 p-4 text-slate-200 shadow-2xl lg:hidden">
+              <div className="mb-3 flex items-center gap-1.5 px-2 text-xs text-slate-300">
+                <Clock className="h-3.5 w-3.5 text-blue-400" />
+                <span>
+                  Bangladesh Time: {dhakaClock.formattedTime} ({dhakaClock.localDate})
+                </span>
+              </div>
+              <nav className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = location.pathname === item.to;
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium',
+                        active
+                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
             </div>
-            <nav className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = location.pathname === item.to;
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium',
-                      active
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+          </>
         )}
 
         {/* Main Content */}

@@ -545,7 +545,7 @@ export const FinancialManagerView: React.FC = () => {
       {successMsg && <Alert variant="success">{successMsg}</Alert>}
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-blue-600 bg-white shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -607,6 +607,25 @@ export const FinancialManagerView: React.FC = () => {
           <CardContent className="text-xs text-slate-500">
             Refundable:{' '}
             <strong className="text-emerald-700">{formatBDT(totals.totalReceivable)}</strong>
+          </CardContent>
+        </Card>
+        <Card
+          className={
+            totals.cashBalance >= 0
+              ? 'rounded-2xl border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/20'
+              : 'rounded-2xl border-0 bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-md shadow-rose-600/20'
+          }
+        >
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-white/85">
+              Cash in Hand (হাতে আছে)
+            </CardDescription>
+            <CardTitle className="text-2xl font-bold tabular-nums text-white">
+              {formatBDT(totals.cashBalance)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-white/85">
+            Deposit ({formatBDT(totals.totalDeposits)}) − Expense ({formatBDT(totals.totalExpenses)})
           </CardContent>
         </Card>
       </div>

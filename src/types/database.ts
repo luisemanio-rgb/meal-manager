@@ -14,6 +14,7 @@ export interface Profile {
   email: string;
   phone: string | null;
   room_number: string | null;
+  avatar_url?: string | null;
   role: UserRole;
   meal_mode?: MealMode;
   is_active: boolean;
@@ -149,6 +150,7 @@ export interface DailyMealSheetRow {
   member_id: string;
   full_name: string;
   room_number: string | null;
+  avatar_url?: string | null;
   role: UserRole;
   lunch_status: MealStatus;
   dinner_status: MealStatus;

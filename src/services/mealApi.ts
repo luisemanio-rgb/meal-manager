@@ -493,16 +493,20 @@ export async function deleteExpense(id: string): Promise<void> {
 
 export async function updateOwnProfile(
   userId: string,
-  updates: { full_name: string; phone?: string; room_number?: string }
+  updates: { full_name: string; phone?: string; room_number?: string; avatar_url?: string | null }
 ): Promise<Profile> {
   const supabase = getSupabaseClient();
+  const payload: Record<string, string | null> = {
+    full_name: updates.full_name.trim(),
+    phone: updates.phone?.trim() || null,
+    room_number: updates.room_number?.trim() || null,
+  };
+  if (updates.avatar_url !== undefined) {
+    payload.avatar_url = updates.avatar_url;
+  }
   const { data, error } = await supabase
     .from('profiles')
-    .update({
-      full_name: updates.full_name.trim(),
-      phone: updates.phone?.trim() || null,
-      room_number: updates.room_number?.trim() || null,
-    })
+    .update(payload)
     .eq('id', userId)
     .select('*')
     .single();

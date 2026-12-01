@@ -221,26 +221,32 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Automation Status Summary Bar */}
-        <Card className="border-emerald-200 bg-emerald-50/40">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <span>
-                Automatic Scheduling:{' '}
-                <Badge variant={schedule.automationEnabled ? 'success' : 'warning'}>
+        <Card className="rounded-2xl border-slate-200/90 bg-white shadow-sm">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
+                <span>Automation:</span>
+                <Badge variant={schedule.automationEnabled ? 'success' : 'warning'} className="rounded-full px-2 py-0 text-[11px]">
                   {schedule.automationEnabled ? 'ON' : 'OFF'}
                 </Badge>
-              </span>
-              <span className="text-slate-600">
-                Daily Reset: <strong className="text-slate-900">{schedule.resetTimeLabel}</strong>
-              </span>
-              <span className="text-muted-foreground">
-                Opens: <strong className="text-foreground">{schedule.activationTimeLabel}</strong>
-              </span>
-              <span className="text-muted-foreground">
-                Timezone: <strong className="text-foreground">{schedule.timezoneLabel}</strong>
-              </span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600">
+                <span>Reset / Lock:</span>
+                <strong className="font-semibold text-slate-900">{schedule.resetTimeLabel}</strong>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600">
+                <span>Opens:</span>
+                <strong className="font-semibold text-slate-900">{schedule.activationTimeLabel}</strong>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-600">
+                <span>Timezone:</span>
+                <strong className="font-semibold text-slate-900">{schedule.timezoneLabel}</strong>
+              </div>
             </div>
-            <Badge variant={schedule.isOpen ? 'success' : 'warning'}>
+            <Badge
+              variant={schedule.isOpen ? 'success' : 'warning'}
+              className="w-fit shrink-0 rounded-full px-3 py-1 text-xs font-semibold"
+            >
               {schedule.statusMessage}
             </Badge>
           </CardContent>

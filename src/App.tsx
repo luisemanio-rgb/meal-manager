@@ -21,7 +21,7 @@ const HomeRedirect: React.FC = () => {
 
   if (loading) return null;
   if (isRecoveryMode) return <Navigate to="/reset-password" replace />;
-  if (!user || !profile) return <Navigate to="/login" replace />;
+  if (!user || !profile) return <Navigate to="/overview" replace />;
   return <Navigate to={getDefaultRouteForRole(profile.role)} replace />;
 };
 

@@ -220,5 +220,10 @@ describe('Authentication, Role Enforcement & Protected Routes', () => {
       screen.getByText(/Admin accounts cannot be created publicly/i)
     ).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /role/i })).not.toBeInTheDocument();
+
+    // Register button is hidden until Floor / Room number is provided
+    expect(screen.queryByRole('button', { name: /register member account/i })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/floor \/ room number/i), '3rd Floor');
+    expect(screen.getByRole('button', { name: /register member account/i })).toBeInTheDocument();
   });
 });

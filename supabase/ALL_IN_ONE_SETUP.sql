@@ -1,5 +1,5 @@
 ﻿-- ============================================================================
--- MessMeal Complete Database Setup (Migrations 001 - 012 Combined)
+-- MessMeal Complete Database Setup (Migrations 001 - 013 Combined)
 -- Paste into Supabase SQL Editor and click RUN
 -- ============================================================================
 -- ============================================================================
@@ -3157,6 +3157,18 @@ ORDER BY c.full_name ASC;
 
 -- Restrict API access so ONLY Supabase Dashboard owner (postgres role) inspects all balances in Table Editor
 REVOKE ALL ON public.monthly_member_statements FROM PUBLIC, anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- ============================================================================
+-- Migration 013: Profile Photo (Avatar) Support
+-- Adds avatar_url column on public.profiles so members can upload/update
+-- their profile photo inside Account & Security Settings.
+-- ============================================================================
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS avatar_url text;
 
 NOTIFY pgrst, 'reload schema';
 

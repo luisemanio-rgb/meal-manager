@@ -82,6 +82,10 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+    if (!roomNumber.trim()) {
+      setErrorMsg('Please enter your Floor / Room number before signing up.');
+      return;
+    }
     if (password.length < 8) {
       setErrorMsg('Password must be at least 8 characters long.');
       return;
@@ -361,9 +365,10 @@ export const LoginPage: React.FC = () => {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="signup-room">Room / Floor</Label>
+                    <Label htmlFor="signup-room">Floor / Room Number *</Label>
                     <Input
                       id="signup-room"
+                      required
                       placeholder="e.g. 3rd Floor"
                       value={roomNumber}
                       onChange={(e) => setRoomNumber(e.target.value)}
@@ -394,23 +399,29 @@ export const LoginPage: React.FC = () => {
                   />
                 </div>
 
-                <Button
-                  type="submit"
-                  className="w-full bg-slate-900 text-white hover:bg-slate-800"
-                  disabled={submitting || !configured}
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Creating Account...
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="h-4 w-4" />
-                      Register Member Account
-                    </>
-                  )}
-                </Button>
+                {roomNumber.trim().length > 0 ? (
+                  <Button
+                    type="submit"
+                    className="h-11 w-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25 hover:from-blue-700 hover:to-indigo-700"
+                    disabled={submitting || !configured}
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Creating Account...
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-4 w-4" />
+                        Register Member Account
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-800">
+                    Enter your Floor / Room Number above to unlock Sign Up.
+                  </p>
+                )}
               </form>
 
               <div className="border-t border-slate-100 pt-3 text-center">

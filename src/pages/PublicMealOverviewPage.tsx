@@ -120,39 +120,45 @@ export const PublicMealOverviewPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#e3ebf5]">
       <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 shadow-sm backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-xs font-extrabold text-white shadow-sm shadow-blue-600/20">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-xs font-extrabold text-white shadow-sm shadow-blue-600/20">
               MM
             </div>
-            <div>
-              <span className="text-base font-bold text-slate-900">MessMeal</span>
-              <span className="block text-xs font-medium text-slate-500">
-                Public Meal Headcount · {dhakaNow.formattedTime} ({dhakaNow.localDate})
+            <div className="min-w-0">
+              <span className="block truncate text-base font-bold leading-tight text-slate-900">
+                MessMeal
+              </span>
+              <span className="block truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+                <span className="sm:hidden">Live Headcount</span>
+                <span className="hidden sm:inline">
+                  Live Meal Headcount · {dhakaNow.formattedTime} ({dhakaNow.localDate})
+                </span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => void loadCounts()}
               disabled={loading}
-              className="gap-1.5 rounded-xl border-slate-200"
+              aria-label="Refresh"
+              className="gap-1.5 rounded-xl border-slate-200 px-2.5 sm:px-3"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+              <span className="hidden sm:inline">Refresh</span>
             </Button>
             {user && profile ? (
-              <Button size="sm" asChild className="rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-700">
+              <Button size="sm" asChild className="whitespace-nowrap rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-700">
                 <Link to={getDefaultRouteForRole(profile.role)}>
                   <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
                   Dashboard
                 </Link>
               </Button>
             ) : (
-              <Button size="sm" asChild className="rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-700">
+              <Button size="sm" asChild className="whitespace-nowrap rounded-xl bg-blue-600 px-3.5 text-white shadow-sm hover:bg-blue-700">
                 <Link to="/login">Sign In</Link>
               </Button>
             )}
@@ -160,15 +166,22 @@ export const PublicMealOverviewPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Today&apos;s Running Meals
-          </h1>
-          <p className="text-sm text-slate-500">
-            Live floor-wise meal counts for today and tomorrow&apos;s forecast. Click any floor count
-            to see who is eating Lunch or Dinner. Financial records remain private.
-          </p>
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Today&apos;s Running Meals
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-600">
+              Live floor-wise meal counts for today and tomorrow&apos;s forecast. Click any floor
+              count to view member names.
+            </p>
+          </div>
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-xs sm:hidden">
+            <span>{dhakaNow.formattedTime}</span>
+            <span>·</span>
+            <span>{dhakaNow.localDate}</span>
+          </div>
         </div>
 
         {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}

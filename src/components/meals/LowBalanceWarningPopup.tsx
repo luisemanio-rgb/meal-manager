@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { formatBDT } from '@/lib/utils';
@@ -71,45 +71,77 @@ export const LowBalanceWarningPopup: React.FC<LowBalanceWarningPopupProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="low-balance-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
     >
-      <div className="relative w-full max-w-md rounded-xl border border-amber-200 bg-white p-6 shadow-2xl">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-[28px] border border-rose-200/80 bg-gradient-to-b from-rose-100 via-rose-50/70 to-white p-6 text-center shadow-2xl">
         <button
           type="button"
           onClick={handleClose}
           aria-label="Close warning"
-          className="absolute right-3.5 top-3.5 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="absolute right-4 top-4 rounded-full p-1.5 text-slate-500 transition-colors hover:bg-rose-200/60 hover:text-slate-800"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-            <AlertTriangle className="h-5 w-5" />
-          </div>
-          <div className="space-y-2 pr-4">
-            <h3 id="low-balance-title" className="text-base font-semibold text-slate-900">
-              Low Meal Balance Warning
-            </h3>
-            <p className="text-sm font-medium text-amber-900">
-              আপনার মিলের টাকা অলমোস্ট ফুরিয়ে গেছে, দয়া করে নতুন করে মিলে টাকা দিন।
-            </p>
-            <p className="text-xs text-slate-500">
-              Your current remaining balance is{' '}
-              <strong className="text-rose-700">{formatBDT(balance)}</strong> (below{' '}
-              {formatBDT(threshold)} / ~2 days of meals). Please add a new deposit with the Mess
-              Admin or Accountant.
-            </p>
-          </div>
+        {/* Minimalist playful line-art empty bowl / low wallet illustration */}
+        <div className="mx-auto mb-3 mt-1 flex justify-center">
+          <svg
+            viewBox="0 0 180 100"
+            className="h-24 w-44 text-slate-900"
+            fill="none"
+            aria-hidden="true"
+          >
+            <line x1="12" y1="84" x2="168" y2="84" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+            {/* Cute upside-down empty meal bowl */}
+            <path
+              d="M52 84 C52 54, 128 54, 128 84 Z"
+              fill="#ffffff"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <path d="M72 59 Q90 48 108 59" stroke="currentColor" strokeWidth="2" fill="none" />
+            {/* Sad/sleepy eyes & little alert marks */}
+            <path d="M76 72 Q80 75 84 72" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M96 72 Q100 75 104 72" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="90" cy="36" r="11" fill="#ffe4e6" stroke="currentColor" strokeWidth="2" />
+            <path d="M90 31 V37" stroke="#be123c" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="90" cy="41.5" r="1.3" fill="#be123c" />
+            {/* Tiny motion lines */}
+            <path d="M40 68 L32 64 M42 75 L33 76 M140 68 L148 64 M138 75 L147 76" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <h3 id="low-balance-title" className="text-xl font-bold tracking-tight text-rose-700">
+          Low Meal Balance Warning
+        </h3>
+        <p className="mt-2 text-sm font-semibold text-slate-800">
+          আপনার মিলের টাকা অলমোস্ট ফুরিয়ে গেছে, দয়া করে নতুন করে মিলে টাকা দিন।
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-slate-600">
+          Remaining balance:{' '}
+          <strong className="font-bold text-rose-700">{formatBDT(balance)}</strong> (below{' '}
+          {formatBDT(threshold)} / ~2 days of meals).
+        </p>
+
+        <div className="mt-5 flex items-center justify-center gap-2.5">
           <Button
             type="button"
-            onClick={handleClose}
-            className="bg-slate-900 text-white hover:bg-slate-800"
+            onClick={() => {
+              handleClose();
+              window.location.hash = '#/member/history';
+            }}
+            className="rounded-full bg-rose-600 px-5 text-xs font-semibold text-white shadow-md shadow-rose-600/25 hover:bg-rose-700"
           >
-            Got it
+            Pay / Add Deposit
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleClose}
+            className="rounded-full border-slate-300 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Dismiss
           </Button>
         </div>
       </div>
