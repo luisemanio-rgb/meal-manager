@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Download, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Check, Database, Download, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
@@ -15,6 +15,7 @@ import {
   fetchDepositRequests,
   fetchDepositsForMonth,
   fetchExpensesForMonth,
+  fetchFullBackupSnapshot,
   fetchMessPaymentSettings,
   fetchMonthlyFinancialSheet,
   reviewDepositRequest,
@@ -77,6 +78,7 @@ export const FinancialManagerView: React.FC = () => {
   const [fixedLunchRate, setFixedLunchRate] = useState('0');
   const [fixedDinnerRate, setFixedDinnerRate] = useState('0');
   const [savingMealRate, setSavingMealRate] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
 
   // Deposit form
   const [depMemberId, setDepMemberId] = useState('');
@@ -390,6 +392,30 @@ export const FinancialManagerView: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadBackup = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setDownloadingBackup(true);
+    try {
+      const snapshot = await fetchFullBackupSnapshot();
+      const json = JSON.stringify(snapshot, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `messmeal-full-backup-${dhakaNow.localDate}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setSuccessMsg(
+        `Full database backup downloaded (${Object.keys(snapshot.tables).length} tables). Save it safely on your device or Google Drive.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to export full backup.');
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
@@ -498,6 +524,19 @@ export const FinancialManagerView: React.FC = () => {
           <Button variant="outline" onClick={handleExportCsv} className="gap-2">
             <Download className="h-4 w-4" />
             Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => void handleDownloadBackup()}
+            disabled={downloadingBackup}
+            className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
+          >
+            {downloadingBackup ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Database className="h-4 w-4" />
+            )}
+            Backup Data (.json)
           </Button>
         </div>
       </div>

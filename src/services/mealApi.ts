@@ -517,3 +517,64 @@ export async function adminDeleteMember(memberId: string): Promise<void> {
   });
   if (error) throw new Error(error.message);
 }
+
+export async function fetchFullBackupSnapshot(): Promise<{
+  exported_at: string;
+  timezone: string;
+  tables: Record<string, unknown[]>;
+}> {
+  const supabase = getSupabaseClient();
+  const [
+    profilesRes,
+    settingsRes,
+    paymentSettingsRes,
+    mealsRes,
+    logsRes,
+    schedulesRes,
+    depositsRes,
+    depositRequestsRes,
+    expensesRes,
+  ] = await Promise.all([
+    supabase.from('profiles').select('*').order('full_name', { ascending: true }),
+    supabase.from('meal_automation_settings').select('*'),
+    supabase.from('mess_payment_settings').select('*'),
+    supabase.from('meals').select('*').order('meal_date', { ascending: false }),
+    supabase.from('meal_change_logs').select('*').order('changed_at', { ascending: false }),
+    supabase.from('member_meal_schedules').select('*').order('start_date', { ascending: false }),
+    supabase.from('deposits').select('*').order('deposit_date', { ascending: false }),
+    supabase.from('deposit_requests').select('*').order('created_at', { ascending: false }),
+    supabase.from('expenses').select('*').order('expense_date', { ascending: false }),
+  ]);
+
+  const errors = [
+    profilesRes.error,
+    settingsRes.error,
+    paymentSettingsRes.error,
+    mealsRes.error,
+    logsRes.error,
+    schedulesRes.error,
+    depositsRes.error,
+    depositRequestsRes.error,
+    expensesRes.error,
+  ].filter(Boolean);
+
+  if (errors.length > 0) {
+    throw new Error(errors[0]!.message);
+  }
+
+  return {
+    exported_at: new Date().toISOString(),
+    timezone: 'Asia/Dhaka',
+    tables: {
+      profiles: profilesRes.data ?? [],
+      meal_automation_settings: settingsRes.data ?? [],
+      mess_payment_settings: paymentSettingsRes.data ?? [],
+      meals: mealsRes.data ?? [],
+      meal_change_logs: logsRes.data ?? [],
+      member_meal_schedules: schedulesRes.data ?? [],
+      deposits: depositsRes.data ?? [],
+      deposit_requests: depositRequestsRes.data ?? [],
+      expenses: expensesRes.data ?? [],
+    },
+  };
+}

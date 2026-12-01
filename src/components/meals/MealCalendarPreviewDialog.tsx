@@ -35,8 +35,12 @@ export const MealCalendarPreviewDialog: React.FC<MealCalendarPreviewDialogProps>
       const dayNum = idx + 1;
       const dateStr = `${monthKey}-${String(dayNum).padStart(2, '0')}`;
 
-      // Start from meals table resolution (if explicit rows exist)
-      const resolved = resolveMemberDailyMeals(meals, dateStr, mealMode);
+      // Only apply continuous auto-ON fallback to future dates (> todayDate); past & today never change retroactively
+      const resolved = resolveMemberDailyMeals(
+        meals,
+        dateStr,
+        dateStr > todayDate ? mealMode : 'daily'
+      );
       let lunch = resolved.lunch;
       let dinner = resolved.dinner;
 
