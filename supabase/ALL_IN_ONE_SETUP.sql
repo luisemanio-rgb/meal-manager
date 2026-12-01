@@ -2414,8 +2414,8 @@ BEGIN
   LEFT JOIN public.meals d
     ON d.member_id = p.id AND d.meal_date = v_target_date AND d.session = 'dinner'
   WHERE p.is_active = true
-  GROUP BY COALESCE(NULLIF(trim(p.room_number), ''), 'Unassigned Floor')
-  ORDER BY room_number ASC;
+  GROUP BY 2
+  ORDER BY 2 ASC;
 END;
 $$;
 
@@ -2773,6 +2773,98 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.save_my_meal_schedule(date, date, text, boolean, boolean, text) TO authenticated;
+
+-- 6. Ensure public Today's Running Summary & Floor Members RPCs exist without column ambiguity
+CREATE OR REPLACE FUNCTION public.get_today_running_summary(p_date date DEFAULT NULL)
+RETURNS TABLE (
+  meal_date date,
+  room_number text,
+  active_members bigint,
+  lunch_on_count bigint,
+  dinner_on_count bigint,
+  total_running_meals bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_target_date date;
+BEGIN
+  v_target_date := COALESCE(p_date, public.current_meal_date());
+
+  RETURN QUERY
+  SELECT
+    v_target_date AS meal_date,
+    COALESCE(NULLIF(trim(p.room_number), ''), 'Unassigned Floor') AS room_number,
+    COUNT(p.id)::bigint AS active_members,
+    COUNT(*) FILTER (
+      WHERE COALESCE(l.status, CASE WHEN p.meal_mode = 'continuous' THEN 'ON' ELSE 'OFF' END) = 'ON'
+    )::bigint AS lunch_on_count,
+    COUNT(*) FILTER (
+      WHERE COALESCE(d.status, CASE WHEN p.meal_mode = 'continuous' THEN 'ON' ELSE 'OFF' END) = 'ON'
+    )::bigint AS dinner_on_count,
+    (
+      COUNT(*) FILTER (
+        WHERE COALESCE(l.status, CASE WHEN p.meal_mode = 'continuous' THEN 'ON' ELSE 'OFF' END) = 'ON'
+      ) +
+      COUNT(*) FILTER (
+        WHERE COALESCE(d.status, CASE WHEN p.meal_mode = 'continuous' THEN 'ON' ELSE 'OFF' END) = 'ON'
+      )
+    )::bigint AS total_running_meals
+  FROM public.profiles p
+  LEFT JOIN public.meals l
+    ON l.member_id = p.id AND l.meal_date = v_target_date AND l.session = 'lunch'
+  LEFT JOIN public.meals d
+    ON d.member_id = p.id AND d.meal_date = v_target_date AND d.session = 'dinner'
+  WHERE p.is_active = true
+  GROUP BY 2
+  ORDER BY 2 ASC;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_today_running_summary(date) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_floor_running_members(
+  p_date date DEFAULT NULL,
+  p_room_number text DEFAULT NULL
+)
+RETURNS TABLE (
+  full_name text,
+  lunch_status text,
+  dinner_status text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_target_date date;
+BEGIN
+  v_target_date := COALESCE(p_date, public.current_meal_date());
+
+  RETURN QUERY
+  SELECT
+    p.full_name,
+    COALESCE(l.status, CASE WHEN p.meal_mode = 'continuous' THEN 'ON' ELSE 'OFF' END)::text AS lunch_status,
+    COALESCE(d.status, CASE WHEN p.meal_mode = 'continuous' THEN 'ON' ELSE 'OFF' END)::text AS dinner_status
+  FROM public.profiles p
+  LEFT JOIN public.meals l
+    ON l.member_id = p.id AND l.meal_date = v_target_date AND l.session = 'lunch'
+  LEFT JOIN public.meals d
+    ON d.member_id = p.id AND d.meal_date = v_target_date AND d.session = 'dinner'
+  WHERE p.is_active = true
+    AND (
+      p_room_number IS NULL
+      OR COALESCE(NULLIF(trim(p.room_number), ''), 'Unassigned Floor') = trim(p_room_number)
+    )
+  ORDER BY p.full_name ASC;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_floor_running_members(date, text) TO anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';
 

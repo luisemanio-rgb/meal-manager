@@ -479,8 +479,8 @@ BEGIN
   LEFT JOIN public.meals d
     ON d.member_id = p.id AND d.meal_date = v_target_date AND d.session = 'dinner'
   WHERE p.is_active = true
-  GROUP BY COALESCE(NULLIF(trim(p.room_number), ''), 'Unassigned Floor')
-  ORDER BY room_number ASC;
+  GROUP BY 2
+  ORDER BY 2 ASC;
 END;
 $$;
 
