@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.mess_payment_settings (
   bkash_charge_pct numeric(5, 2) NOT NULL DEFAULT 1.85 CHECK (bkash_charge_pct >= 0),
   nagad_charge_pct numeric(5, 2) NOT NULL DEFAULT 1.30 CHECK (nagad_charge_pct >= 0),
   rocket_charge_pct numeric(5, 2) NOT NULL DEFAULT 1.67 CHECK (rocket_charge_pct >= 0),
-  payment_instructions text DEFAULT 'Send money including the cash-out charge (ক্যাশ আউট চার্জসহ) to an official mess number above, then submit your Transaction ID.',
+  payment_instructions text DEFAULT 'Send money including the cash-out charge to an official mess number above, then submit your Transaction ID.',
   updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );

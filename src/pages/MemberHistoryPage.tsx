@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Copy } from 'lucide-react';
+import { CheckCircle2, Copy, Plus } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { roundCurrency } from '@/lib/finance';
@@ -28,6 +28,14 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -38,7 +46,7 @@ function formatPaymentMethodBadge(method: PaymentMethod): {
   if (method === 'cash') {
     return { label: 'Cash', isOnline: false };
   }
-  const channel = method === 'online' ? 'Online' : `Online (${method.toUpperCase()})`;
+  const channel = method === 'online' ? 'Online' : `Online · ${method.toUpperCase()}`;
   return { label: channel, isOnline: true };
 }
 
@@ -54,7 +62,8 @@ export const MemberHistoryPage: React.FC = () => {
   const [logs, setLogs] = useState<MealChangeLog[]>([]);
   const [summary, setSummary] = useState<MyFinancialSummary | null>(null);
 
-  // Online payment form
+  // Pay Online Modal state
+  const [payModalOpen, setPayModalOpen] = useState(false);
   const [payMethod, setPayMethod] = useState<OnlinePaymentMethod>('bkash');
   const [payAmount, setPayAmount] = useState('');
   const [senderAccount, setSenderAccount] = useState('');
@@ -64,7 +73,7 @@ export const MemberHistoryPage: React.FC = () => {
   const [submittingPay, setSubmittingPay] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [paySuccess, setPaySuccess] = useState<string | null>(null);
-  const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!profile) return;
@@ -72,7 +81,7 @@ export const MemberHistoryPage: React.FC = () => {
       const [m, d, l, s, reqs, payCfg] = await Promise.all([
         fetchMyMealsForMonth(profile.id, monthKey),
         fetchDepositsForMonth(monthKey, profile.id),
-        fetchMyMealLogs(profile.id, 30),
+        fetchMyMealLogs(profile.id, 20),
         fetchMyFinancialSummary(monthKey),
         fetchDepositRequests(profile.id).catch(() => [] as DepositRequest[]),
         fetchMessPaymentSettings().catch(() => null),
@@ -122,7 +131,6 @@ export const MemberHistoryPage: React.FC = () => {
     [deposits]
   );
 
-  // Compute cash-out charge based on Admin's configured percentages
   const chargeCalculation = useMemo(() => {
     const amountNum = Number(payAmount);
     const validAmount = Number.isFinite(amountNum) && amountNum > 0 ? amountNum : 0;
@@ -136,10 +144,19 @@ export const MemberHistoryPage: React.FC = () => {
     return { validAmount, ratePct, charge, totalToSend };
   }, [payAmount, payMethod, paymentSettings]);
 
-  const handleCopyNumber = (label: string, value: string) => {
+  const selectedAccountNumber = useMemo(() => {
+    if (!paymentSettings) return null;
+    if (payMethod === 'bkash') return paymentSettings.bkash_number;
+    if (payMethod === 'nagad') return paymentSettings.nagad_number;
+    if (payMethod === 'rocket') return paymentSettings.rocket_number;
+    if (payMethod === 'bank') return paymentSettings.bank_details;
+    return null;
+  }, [payMethod, paymentSettings]);
+
+  const handleCopyNumber = (key: string, value: string) => {
     void navigator.clipboard?.writeText(value);
-    setCopiedLabel(label);
-    window.setTimeout(() => setCopiedLabel(null), 1500);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(null), 1500);
   };
 
   const handleSubmitOnlinePayment = async (e: React.FormEvent) => {
@@ -149,11 +166,11 @@ export const MemberHistoryPage: React.FC = () => {
     setPaySuccess(null);
 
     if (chargeCalculation.validAmount <= 0) {
-      setPayError('Please enter a valid deposit amount.');
+      setPayError('Enter a valid deposit amount.');
       return;
     }
     if (!senderAccount.trim() || !trxId.trim()) {
-      setPayError('Please enter your sender number/account and Transaction ID (TrxID).');
+      setPayError('Enter your sender number and Transaction ID.');
       return;
     }
 
@@ -174,12 +191,13 @@ export const MemberHistoryPage: React.FC = () => {
       setSenderAccount('');
       setTrxId('');
       setPayNote('');
+      setPayModalOpen(false);
       setPaySuccess(
-        'Online payment submitted for Admin/Accountant verification. Once approved, it will credit to your deposit balance.'
+        'Payment submitted for verification. Once approved by Admin, it will be added to your deposits.'
       );
       await loadAll();
     } catch (err) {
-      setPayError(err instanceof Error ? err.message : 'Unable to submit online payment.');
+      setPayError(err instanceof Error ? err.message : 'Unable to submit payment.');
     } finally {
       setSubmittingPay(false);
     }
@@ -187,28 +205,10 @@ export const MemberHistoryPage: React.FC = () => {
 
   if (!profile) return null;
 
-  const paymentChannels = [
-    {
-      key: 'bKash',
-      number: paymentSettings?.bkash_number,
-      charge: `${paymentSettings?.bkash_charge_pct ?? 1.85}%`,
-    },
-    {
-      key: 'Nagad',
-      number: paymentSettings?.nagad_number,
-      charge: `${paymentSettings?.nagad_charge_pct ?? 1.3}%`,
-    },
-    {
-      key: 'Dutch-Bangla / Rocket',
-      number: paymentSettings?.rocket_number,
-      charge: `${paymentSettings?.rocket_charge_pct ?? 1.67}%`,
-    },
-    {
-      key: 'Bank',
-      number: paymentSettings?.bank_details,
-      charge: '0%',
-    },
-  ].filter((c) => Boolean(c.number && c.number.trim()));
+  const cleanInstruction =
+    paymentSettings?.payment_instructions && !paymentSettings.payment_instructions.includes('à¦')
+      ? paymentSettings.payment_instructions
+      : 'Include cash-out charge when sending money, then submit your TrxID.';
 
   return (
     <DashboardLayout>
@@ -216,15 +216,14 @@ export const MemberHistoryPage: React.FC = () => {
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-              Meal History &amp; Deposits
+              History &amp; Deposits
             </h1>
             <p className="text-sm text-slate-500">
-              Monthly meal record, online payment submission (with cash-out charge), and deposit
-              ledger.
+              Monthly meal statement, verified deposits, and online payments.
             </p>
           </div>
           <div className="w-44 space-y-1">
-            <Label htmlFor="member-month">Select Month</Label>
+            <Label htmlFor="member-month">Month</Label>
             <Input
               id="member-month"
               type="month"
@@ -234,41 +233,34 @@ export const MemberHistoryPage: React.FC = () => {
           </div>
         </div>
 
+        {paySuccess && (
+          <Alert variant="success" className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{paySuccess}</span>
+          </Alert>
+        )}
+
         {/* Monthly Auto-Calculated Summary Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                Total Meals ({monthKey})
+                Meals ({monthKey})
               </CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
                 {summary?.my_meals ?? mealCounts.total}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-slate-500">
-              Lunch: <strong>{mealCounts.lunch}</strong> · Dinner:{' '}
-              <strong>{mealCounts.dinner}</strong>
+              Lunch {mealCounts.lunch} · Dinner {mealCounts.dinner} · Rate{' '}
+              <strong className="text-slate-800">{formatBDT(summary?.meal_rate ?? 0)}</strong>
             </CardContent>
           </Card>
 
           <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                Current Meal Rate
-              </CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
-                {formatBDT(summary?.meal_rate ?? 0)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-slate-500">
-              Auto: Total Bazar ÷ Mess Meals
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200 bg-white shadow-sm">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                My Deposit (জমা)
+                Total Deposit
               </CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums text-emerald-700">
                 {formatBDT(summary?.my_total_deposit ?? totalDeposited)}
@@ -282,28 +274,28 @@ export const MemberHistoryPage: React.FC = () => {
           <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                My Expense (খরচ)
+                Total Expense
               </CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
                 {formatBDT(summary?.my_total_expense ?? 0)}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-slate-500">
-              Meals ({formatBDT(summary?.my_meal_cost ?? 0)}) + Shared (
-              {formatBDT(summary?.my_shared_cost ?? 0)})
+              Meals {formatBDT(summary?.my_meal_cost ?? 0)} · Shared{' '}
+              {formatBDT(summary?.my_shared_cost ?? 0)}
             </CardContent>
           </Card>
 
           <Card
             className={
               (summary?.my_due ?? 0) > 0
-                ? 'border-rose-200 bg-rose-50/50 shadow-sm'
-                : 'border-emerald-200 bg-emerald-50/50 shadow-sm'
+                ? 'border-rose-200 bg-rose-50/40 shadow-sm'
+                : 'border-emerald-200 bg-emerald-50/40 shadow-sm'
             }
           >
             <CardHeader className="pb-2">
               <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-600">
-                {(summary?.my_due ?? 0) > 0 ? 'Due to Pay (দিবে)' : 'Receivable (পাবে)'}
+                {(summary?.my_due ?? 0) > 0 ? 'Due to Pay' : 'Balance Receivable'}
               </CardDescription>
               <CardTitle
                 className={`text-2xl font-semibold tabular-nums ${
@@ -315,237 +307,290 @@ export const MemberHistoryPage: React.FC = () => {
                   : formatBDT(summary?.my_receivable ?? 0)}
               </CardTitle>
             </CardHeader>
-            <CardContent className="text-xs text-slate-500">Monthly balance</CardContent>
+            <CardContent className="text-xs text-slate-500">Auto-calculated monthly</CardContent>
           </Card>
         </div>
 
-        {/* Online Payment / Deposit Submission Card */}
-        <Card className="border-slate-200 bg-white shadow-sm">
-          <CardHeader className="border-b border-slate-100 pb-4">
-            <CardTitle className="text-base font-semibold text-slate-900">
-              Pay Online (bKash / Nagad / Dutch-Bangla / Bank)
-            </CardTitle>
-            <CardDescription className="text-xs text-slate-600">
-              {paymentSettings?.payment_instructions ||
-                'Send money including the cash-out charge (ক্যাশ আউট চার্জসহ পাঠাতে হবে), then submit your Transaction ID below.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5 pt-5">
-            {/* Official Receiving Accounts */}
-            {paymentChannels.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {paymentChannels.map((ch) => (
-                  <div
-                    key={ch.key}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        {ch.key} · Charge {ch.charge}
-                      </p>
-                      <p className="truncate text-sm font-semibold text-slate-900">{ch.number}</p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleCopyNumber(ch.key, ch.number!)}
-                      title={`Copy ${ch.key}`}
-                    >
-                      {copiedLabel === ch.key ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-4 w-4 text-slate-500" />
-                      )}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <Alert variant="warning">
-                Admin has not configured bKash/Nagad/Bank numbers yet. Contact the Mess Admin or
-                pay in cash.
-              </Alert>
-            )}
-
-            <Alert variant="warning" className="text-xs">
-              <strong>গুরুত্বপূর্ণ (Cash-Out Charge Notice):</strong> বিকাশ, নগদ বা রকেটে পেমেন্ট
-              করলে অবশ্যই <strong>ক্যাশ আউট চার্জসহ</strong> সেন্ড মানি করতে হবে। নিচে টাকার পরিমাণ
-              লিখলে চার্জসহ মোট কত পাঠাতে হবে তা অটোমেটিক দেখাবে।
-            </Alert>
-
-            {payError && <Alert variant="destructive">{payError}</Alert>}
-            {paySuccess && <Alert variant="success">{paySuccess}</Alert>}
-
-            <form onSubmit={handleSubmitOnlinePayment} className="grid gap-3 sm:grid-cols-5">
-              <div className="space-y-1">
-                <Label htmlFor="pay-method">Method</Label>
-                <select
-                  id="pay-method"
-                  className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  value={payMethod}
-                  onChange={(e) => setPayMethod(e.target.value as OnlinePaymentMethod)}
-                >
-                  <option value="bkash">bKash</option>
-                  <option value="nagad">Nagad</option>
-                  <option value="rocket">Dutch-Bangla / Rocket</option>
-                  <option value="bank">Bank Transfer</option>
-                  <option value="online">Other Online</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="pay-amount">Mess Deposit Amount (BDT)</Label>
-                <Input
-                  id="pay-amount"
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  required
-                  placeholder="1000"
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="pay-sender">Sender Number / Account</Label>
-                <Input
-                  id="pay-sender"
-                  required
-                  placeholder="017XXXXXXXX"
-                  value={senderAccount}
-                  onChange={(e) => setSenderAccount(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="pay-trx">Transaction ID (TrxID)</Label>
-                <Input
-                  id="pay-trx"
-                  required
-                  placeholder="e.g. BL84K92X10"
-                  value={trxId}
-                  onChange={(e) => setTrxId(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="pay-date">Date</Label>
-                <Input
-                  id="pay-date"
-                  type="date"
-                  required
-                  value={payDate}
-                  onChange={(e) => setPayDate(e.target.value)}
-                />
-              </div>
-
-              <div className="sm:col-span-3 space-y-1">
-                <Label htmlFor="pay-note">Note (optional)</Label>
-                <Input
-                  id="pay-note"
-                  placeholder="Optional reference"
-                  value={payNote}
-                  onChange={(e) => setPayNote(e.target.value)}
-                />
-              </div>
-
-              <div className="sm:col-span-2 flex flex-col justify-end rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-                <div className="flex justify-between text-slate-600">
-                  <span>Mess Credit:</span>
-                  <span className="font-medium tabular-nums">
-                    {formatBDT(chargeCalculation.validAmount)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Cash-Out Charge ({chargeCalculation.ratePct}%):</span>
-                  <span className="font-medium tabular-nums">
-                    +{formatBDT(chargeCalculation.charge)}
-                  </span>
-                </div>
-                <div className="mt-1 flex justify-between border-t border-slate-200 pt-1 font-semibold text-slate-900">
-                  <span>Total to Send (চার্জসহ):</span>
-                  <span className="tabular-nums text-emerald-700">
-                    {formatBDT(chargeCalculation.totalToSend)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="sm:col-span-5">
-                <Button
-                  type="submit"
-                  disabled={submittingPay}
-                  className="bg-slate-900 text-white hover:bg-slate-800"
-                >
-                  {submittingPay ? 'Submitting Payment...' : 'Submit Online Payment'}
-                </Button>
-              </div>
-            </form>
-
-            {/* Submitted Online Payment Requests */}
-            {requests.length > 0 && (
-              <div className="pt-2">
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Online Payment Requests Status
-                </h4>
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-left uppercase text-slate-500">
-                        <th className="px-3 py-2">Date</th>
-                        <th className="px-3 py-2">Method</th>
-                        <th className="px-3 py-2">TrxID / Sender</th>
-                        <th className="px-3 py-2 text-right">Credit (Sent)</th>
-                        <th className="px-3 py-2 text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {requests.map((r) => (
-                        <tr key={r.id}>
-                          <td className="px-3 py-2 font-medium">{r.deposit_date}</td>
-                          <td className="px-3 py-2 uppercase">{r.payment_method}</td>
-                          <td className="px-3 py-2 text-slate-600">
-                            {r.transaction_id} · {r.sender_account}
-                            {r.review_note ? ` (${r.review_note})` : ''}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums font-medium">
-                            {formatBDT(Number(r.amount))}
-                            {Number(r.total_sent) > 0 && (
-                              <span className="block text-[11px] text-slate-400">
-                                Sent {formatBDT(Number(r.total_sent))}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-right">
-                            <Badge
-                              variant={
-                                r.status === 'approved'
-                                  ? 'success'
-                                  : r.status === 'rejected'
-                                    ? 'destructive'
-                                    : 'warning'
-                              }
-                              className="capitalize"
-                            >
-                              {r.status}
-                            </Badge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
         <div className="grid gap-6 lg:grid-cols-2">
-          {/* Transparent Daily Meal Record */}
+          {/* My Deposits Card with "+ Pay Online" Dialog Trigger */}
+          <Card className="border-slate-200 bg-white shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <CardTitle className="text-base font-semibold text-slate-900">
+                  My Deposits ({monthKey})
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Cash &amp; online deposit ledger
+                </CardDescription>
+              </div>
+
+              <Dialog open={payModalOpen} onOpenChange={setPayModalOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm" className="gap-1.5 bg-slate-900 text-white hover:bg-slate-800">
+                    <Plus className="h-3.5 w-3.5" />
+                    Pay Online
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle>Online Meal Deposit</DialogTitle>
+                    <DialogDescription className="text-xs text-slate-600">
+                      {cleanInstruction}
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  {payError && <Alert variant="destructive">{payError}</Alert>}
+
+                  <form onSubmit={handleSubmitOnlinePayment} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pay-method">Payment Method</Label>
+                        <select
+                          id="pay-method"
+                          className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                          value={payMethod}
+                          onChange={(e) => setPayMethod(e.target.value as OnlinePaymentMethod)}
+                        >
+                          <option value="bkash">bKash</option>
+                          <option value="nagad">Nagad</option>
+                          <option value="rocket">Dutch-Bangla / Rocket</option>
+                          <option value="bank">Bank Transfer</option>
+                          <option value="online">Other Online</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pay-date">Date</Label>
+                        <Input
+                          id="pay-date"
+                          type="date"
+                          required
+                          value={payDate}
+                          onChange={(e) => setPayDate(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Official Receiving Number Box */}
+                    <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                      <div>
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                          Send Money To ({payMethod.toUpperCase()})
+                        </p>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {selectedAccountNumber?.trim()
+                            ? selectedAccountNumber
+                            : 'Not set by Admin yet'}
+                        </p>
+                      </div>
+                      {selectedAccountNumber?.trim() && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleCopyNumber(payMethod, selectedAccountNumber)}
+                          className="h-8 gap-1 text-xs"
+                        >
+                          {copiedKey === payMethod ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              Copy
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pay-amount">Deposit Amount (BDT)</Label>
+                        <Input
+                          id="pay-amount"
+                          type="number"
+                          min="1"
+                          step="0.01"
+                          required
+                          placeholder="1000"
+                          value={payAmount}
+                          onChange={(e) => setPayAmount(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pay-sender">Sender Number</Label>
+                        <Input
+                          id="pay-sender"
+                          required
+                          placeholder="017XXXXXXXX"
+                          value={senderAccount}
+                          onChange={(e) => setSenderAccount(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pay-trx">Transaction ID (TrxID)</Label>
+                        <Input
+                          id="pay-trx"
+                          required
+                          placeholder="e.g. BL84K92X10"
+                          value={trxId}
+                          onChange={(e) => setTrxId(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pay-note">Note (optional)</Label>
+                        <Input
+                          id="pay-note"
+                          placeholder="Optional"
+                          value={payNote}
+                          onChange={(e) => setPayNote(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Clean Cash-out Charge Summary */}
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
+                      <div className="flex justify-between text-xs text-slate-600">
+                        <span>Mess Credit</span>
+                        <span className="tabular-nums font-medium">
+                          {formatBDT(chargeCalculation.validAmount)}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex justify-between text-xs text-slate-600">
+                        <span>Cash-Out Charge ({chargeCalculation.ratePct}%)</span>
+                        <span className="tabular-nums font-medium">
+                          +{formatBDT(chargeCalculation.charge)}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-semibold text-slate-900">
+                        <span>Total to Send (with charge)</span>
+                        <span className="tabular-nums text-emerald-700">
+                          {formatBDT(chargeCalculation.totalToSend)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={submittingPay}
+                      className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      {submittingPay ? 'Submitting...' : 'Submit Payment'}
+                    </Button>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            </CardHeader>
+
+            <CardContent className="space-y-4 pt-4">
+              {deposits.length === 0 && requests.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-500">
+                  No deposits recorded for {monthKey}.
+                </p>
+              ) : (
+                <>
+                  {deposits.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <th className="pb-2.5 pr-3">Date</th>
+                            <th className="pb-2.5 pr-3">Method</th>
+                            <th className="pb-2.5 pr-3">Note</th>
+                            <th className="pb-2.5 text-right">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {deposits.map((dep) => {
+                            const pm = formatPaymentMethodBadge(dep.payment_method);
+                            return (
+                              <tr key={dep.id} className="hover:bg-slate-50/70">
+                                <td className="py-2.5 pr-3 font-medium text-slate-900">
+                                  {dep.deposit_date}
+                                </td>
+                                <td className="py-2.5 pr-3">
+                                  <Badge variant={pm.isOnline ? 'default' : 'secondary'}>
+                                    {pm.label}
+                                  </Badge>
+                                </td>
+                                <td className="py-2.5 pr-3 text-xs text-slate-500">
+                                  {dep.note || '—'}
+                                </td>
+                                <td className="py-2.5 text-right font-semibold tabular-nums text-emerald-700">
+                                  +{formatBDT(Number(dep.amount))}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t border-slate-200 bg-slate-50/80 font-semibold text-slate-900">
+                            <td colSpan={3} className="px-2 py-2.5">
+                              Total Confirmed
+                            </td>
+                            <td className="py-2.5 text-right tabular-nums text-emerald-700">
+                              {formatBDT(totalDeposited)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+
+                  {requests.length > 0 && (
+                    <div className="border-t border-slate-100 pt-3">
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Online Submissions
+                      </p>
+                      <div className="divide-y divide-slate-100 text-xs">
+                        {requests.map((r) => (
+                          <div key={r.id} className="flex items-center justify-between py-2">
+                            <div>
+                              <span className="font-medium text-slate-800">{r.deposit_date}</span> ·{' '}
+                              <span className="uppercase">{r.payment_method}</span> · TrxID:{' '}
+                              {r.transaction_id}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold tabular-nums">
+                                {formatBDT(Number(r.amount))}
+                              </span>
+                              <Badge
+                                variant={
+                                  r.status === 'approved'
+                                    ? 'success'
+                                    : r.status === 'rejected'
+                                      ? 'destructive'
+                                      : 'warning'
+                                }
+                                className="capitalize"
+                              >
+                                {r.status}
+                              </Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Daily Meal Record */}
           <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="border-b border-slate-100 pb-3">
               <CardTitle className="text-base font-semibold text-slate-900">
-                My Daily Meal Record ({monthKey})
+                Daily Meal Record ({monthKey})
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                Separate Lunch and Dinner record for each calendar date.
+                Lunch and Dinner breakdown per calendar date
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-4">
@@ -561,7 +606,7 @@ export const MemberHistoryPage: React.FC = () => {
                         <th className="pb-2.5 pr-3">Date</th>
                         <th className="pb-2.5 pr-3">Lunch</th>
                         <th className="pb-2.5 pr-3">Dinner</th>
-                        <th className="pb-2.5 text-right">Day Total</th>
+                        <th className="pb-2.5 text-right">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -605,81 +650,16 @@ export const MemberHistoryPage: React.FC = () => {
               )}
             </CardContent>
           </Card>
-
-          {/* Confirmed Deposit Payment Ledger */}
-          <Card className="border-slate-200 bg-white shadow-sm">
-            <CardHeader className="border-b border-slate-100 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">
-                Confirmed Deposits ({monthKey})
-              </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
-                Verified deposits credited to your account with payment method.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-4">
-              {deposits.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500">
-                  No confirmed deposits for {monthKey}.
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        <th className="pb-2.5 pr-3">Date</th>
-                        <th className="pb-2.5 pr-3">Method</th>
-                        <th className="pb-2.5 pr-3">Note</th>
-                        <th className="pb-2.5 text-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {deposits.map((dep) => {
-                        const pm = formatPaymentMethodBadge(dep.payment_method);
-                        return (
-                          <tr key={dep.id} className="hover:bg-slate-50/70">
-                            <td className="py-2.5 pr-3 font-medium text-slate-900">
-                              {dep.deposit_date}
-                            </td>
-                            <td className="py-2.5 pr-3">
-                              <Badge variant={pm.isOnline ? 'default' : 'secondary'}>
-                                {pm.label}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 pr-3 text-xs text-slate-500">
-                              {dep.note || '—'}
-                            </td>
-                            <td className="py-2.5 text-right font-semibold tabular-nums text-emerald-700">
-                              +{formatBDT(Number(dep.amount))}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t border-slate-200 bg-slate-50/80 font-semibold text-slate-900">
-                        <td colSpan={3} className="px-2 py-2.5">
-                          Total Deposited
-                        </td>
-                        <td className="py-2.5 text-right tabular-nums text-emerald-700">
-                          {formatBDT(totalDeposited)}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
 
         {/* Audit Trail */}
         <Card className="border-slate-200 bg-white shadow-sm">
           <CardHeader className="border-b border-slate-100 pb-3">
             <CardTitle className="text-base font-semibold text-slate-900">
-              Meal Selection Audit Log
+              Meal Change History
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Every ON/OFF change with exact Bangladesh timestamp.
+              Recent ON/OFF updates in Bangladesh time
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4">

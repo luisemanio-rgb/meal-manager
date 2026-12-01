@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Check, Download, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getZonedDateParts } from '@/lib/mealSchedule';
@@ -467,7 +468,16 @@ export const FinancialManagerView: React.FC = () => {
                       {settlement.map((row) => (
                         <tr key={row.member_id} className="hover:bg-slate-50/70">
                           <td className="py-2.5 pr-3">
-                            <div className="font-medium text-slate-900">{row.full_name}</div>
+                            {profile?.role === 'admin' ? (
+                              <Link
+                                to={`/admin/members/${row.member_id}`}
+                                className="font-medium text-slate-900 underline-offset-2 hover:text-emerald-700 hover:underline"
+                              >
+                                {row.full_name}
+                              </Link>
+                            ) : (
+                              <div className="font-medium text-slate-900">{row.full_name}</div>
+                            )}
                             {row.room_number && (
                               <div className="text-xs text-slate-500">{row.room_number}</div>
                             )}
