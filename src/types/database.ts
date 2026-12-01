@@ -3,7 +3,9 @@ export type MealSession = 'lunch' | 'dinner';
 export type MealStatus = 'ON' | 'OFF';
 export type MealMode = 'daily' | 'continuous';
 export type ManualOverrideMode = 'none' | 'force_open' | 'force_closed';
-export type PaymentMethod = 'cash' | 'online' | 'bkash' | 'nagad' | 'bank' | 'other';
+export type PaymentMethod = 'cash' | 'online' | 'bkash' | 'nagad' | 'rocket' | 'bank' | 'other';
+export type OnlinePaymentMethod = 'online' | 'bkash' | 'nagad' | 'rocket' | 'bank';
+export type DepositRequestStatus = 'pending' | 'approved' | 'rejected';
 export type ExpenseCategory = 'bazar' | 'utility' | 'other';
 
 export interface Profile {
@@ -77,6 +79,48 @@ export interface DepositRecord {
   recorded_by: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface MessPaymentSettings {
+  id: number;
+  bkash_number: string | null;
+  nagad_number: string | null;
+  rocket_number: string | null;
+  bank_details: string | null;
+  bkash_charge_pct: number;
+  nagad_charge_pct: number;
+  rocket_charge_pct: number;
+  payment_instructions: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface DepositRequest {
+  id: string;
+  member_id: string;
+  deposit_date: string;
+  amount: number;
+  cashout_charge: number;
+  total_sent: number;
+  payment_method: OnlinePaymentMethod;
+  sender_account: string;
+  transaction_id: string;
+  note: string | null;
+  status: DepositRequestStatus;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FloorRunningSummaryRow {
+  meal_date: string;
+  room_number: string;
+  active_members: number;
+  lunch_on_count: number;
+  dinner_on_count: number;
+  total_running_meals: number;
 }
 
 export interface ExpenseRecord {

@@ -1,15 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Activity,
-  Clock,
-  Moon,
-  RefreshCw,
-  Settings,
-  Sun,
-  Users,
-  Utensils,
-} from 'lucide-react';
+import { RefreshCw, Settings } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import {
   DEFAULT_AUTOMATION_SETTINGS,
@@ -165,13 +156,12 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">Real-Time Meal Monitoring</h1>
-              <Badge variant="success" className="gap-1">
-                <Activity className="h-3 w-3" />
-                Live
-              </Badge>
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                Real-Time Meal Monitoring
+              </h1>
+              <Badge variant="success">Live</Badge>
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-slate-500">
               {schedule.formattedDate} · {schedule.formattedTime} ({schedule.timezoneLabel})
             </p>
           </div>
@@ -199,9 +189,8 @@ export const AdminDashboardPage: React.FC = () => {
                   {schedule.automationEnabled ? 'ON' : 'OFF'}
                 </Badge>
               </span>
-              <span className="flex items-center gap-1 text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                Daily Reset: <strong className="text-foreground">{schedule.resetTimeLabel}</strong>
+              <span className="text-slate-600">
+                Daily Reset: <strong className="text-slate-900">{schedule.resetTimeLabel}</strong>
               </span>
               <span className="text-muted-foreground">
                 Opens: <strong className="text-foreground">{schedule.activationTimeLabel}</strong>
@@ -221,53 +210,63 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Real-Time Meal Count Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Card>
+          <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-1.5">
-                <Sun className="h-4 w-4 text-amber-600" />
+              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
                 Total Lunch ON
               </CardDescription>
-              <CardTitle className="text-3xl text-emerald-700">{counts.lunchOn}</CardTitle>
+              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+                {counts.lunchOn}
+              </CardTitle>
             </CardHeader>
           </Card>
-          <Card>
+          <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription>Total Lunch OFF</CardDescription>
-              <CardTitle className="text-3xl text-slate-600">{counts.lunchOff}</CardTitle>
+              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                Total Lunch OFF
+              </CardDescription>
+              <CardTitle className="text-3xl font-semibold tabular-nums text-slate-600">
+                {counts.lunchOff}
+              </CardTitle>
             </CardHeader>
           </Card>
-          <Card>
+          <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-1.5">
-                <Moon className="h-4 w-4 text-indigo-600" />
+              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
                 Total Dinner ON
               </CardDescription>
-              <CardTitle className="text-3xl text-emerald-700">{counts.dinnerOn}</CardTitle>
+              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+                {counts.dinnerOn}
+              </CardTitle>
             </CardHeader>
           </Card>
-          <Card>
+          <Card className="border-slate-200 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription>Total Dinner OFF</CardDescription>
-              <CardTitle className="text-3xl text-slate-600">{counts.dinnerOff}</CardTitle>
+              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                Total Dinner OFF
+              </CardDescription>
+              <CardTitle className="text-3xl font-semibold tabular-nums text-slate-600">
+                {counts.dinnerOff}
+              </CardTitle>
             </CardHeader>
           </Card>
-          <Card className="border-primary/30 bg-emerald-50/50">
+          <Card className="border-emerald-200 bg-emerald-50/50 shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-1.5 font-medium text-primary">
-                <Utensils className="h-4 w-4" />
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
                 Total Meals Today
               </CardDescription>
-              <CardTitle className="text-3xl text-primary">{counts.totalMeals}</CardTitle>
+              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+                {counts.totalMeals}
+              </CardTitle>
             </CardHeader>
           </Card>
         </div>
 
         {/* Real-Time Attendance Table */}
-        <Card>
+        <Card className="border-slate-200 bg-white shadow-sm">
           <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base font-semibold text-slate-900">
                 Today&apos;s Meal Attendance ({schedule.localDate})
               </CardTitle>
               <CardDescription>

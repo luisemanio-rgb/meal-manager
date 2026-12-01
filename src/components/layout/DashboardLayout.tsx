@@ -49,6 +49,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   if (profile.role === 'admin') {
     navItems.push(
       { label: 'Live Meal Monitor', to: '/admin', icon: LayoutDashboard },
+      { label: "Today's Running", to: '/overview', icon: Users },
       { label: 'Monthly Meal Grid', to: '/admin/meal-grid', icon: CalendarDays },
       { label: 'Financials & Settlement', to: '/admin/financials', icon: CreditCard },
       { label: 'Members & Roles', to: '/admin/members', icon: Users },
@@ -59,6 +60,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   } else if (profile.role === 'accountant') {
     navItems.push(
       { label: 'Financial Dashboard', to: '/accountant', icon: CreditCard },
+      { label: "Today's Running", to: '/overview', icon: Users },
       { label: 'My Meal Control', to: '/member', icon: UtensilsCrossed },
       { label: 'My History', to: '/member/history', icon: History },
       { label: 'Account & Security', to: '/profile', icon: ShieldCheck }
@@ -66,7 +68,8 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   } else {
     navItems.push(
       { label: "Today's Meals", to: '/member', icon: UtensilsCrossed },
-      { label: 'History & Financials', to: '/member/history', icon: History },
+      { label: "Today's Running", to: '/overview', icon: Users },
+      { label: 'History & Deposits', to: '/member/history', icon: History },
       { label: 'Account & Security', to: '/profile', icon: UserCheck }
     );
   }

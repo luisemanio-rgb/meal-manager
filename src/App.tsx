@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, getDefaultRouteForRole, useAuth } from '@/contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { LoginPage } from '@/pages/LoginPage';
+import { PublicMealOverviewPage } from '@/pages/PublicMealOverviewPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { MemberDashboardPage } from '@/pages/MemberDashboardPage';
@@ -12,6 +13,7 @@ import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import { AdminAutomationSettingsPage } from '@/pages/AdminAutomationSettingsPage';
 import { AdminFinancialsPage } from '@/pages/AdminFinancialsPage';
 import { AdminMealGridPage } from '@/pages/AdminMealGridPage';
+import { AdminMemberInspectorPage } from '@/pages/AdminMemberInspectorPage';
 import { AdminMembersPage } from '@/pages/AdminMembersPage';
 
 const HomeRedirect: React.FC = () => {
@@ -28,6 +30,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/overview" element={<PublicMealOverviewPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Member Routes */}
@@ -98,6 +101,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['admin']}>
             <AdminMembersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/members/:memberId"
+        element={
+          <ProtectedRoute allowedRoles={['admin']}>
+            <AdminMemberInspectorPage />
           </ProtectedRoute>
         }
       />

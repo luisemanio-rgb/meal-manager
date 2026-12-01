@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calculator, Coins, Receipt, Utensils } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { MemberMealControl } from '@/components/meals/MemberMealControl';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,7 +22,7 @@ export const MemberDashboardPage: React.FC = () => {
       const data = await fetchMyFinancialSummary(monthKey);
       setSummary(data);
     } catch {
-      // Non-blocking: meal control remains usable even if financial RPC returns empty
+      // Non-blocking
     }
   }, [profile, monthKey]);
 
@@ -35,70 +35,71 @@ export const MemberDashboardPage: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              Welcome, {profile.full_name}
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+              {profile.full_name}
             </h1>
-            <p className="text-sm text-muted-foreground">
-              Manage your daily Lunch & Dinner and track your monthly meal expenses.
+            <p className="text-sm text-slate-500">
+              Manage your daily Lunch &amp; Dinner schedule and review monthly mess balances.
             </p>
           </div>
-          <Button variant="outline" asChild>
-            <Link to="/member/history" className="gap-2">
-              View Full History & Ledger
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/member/history" className="gap-2">
+                Deposits &amp; Online Pay
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <MemberMealControl memberId={profile.id} onMealUpdated={() => void loadSummary()} />
 
         {/* Personal Financial Snapshot */}
         <div>
-          <h2 className="mb-3 text-lg font-semibold">
-            My Monthly Financial Summary ({monthKey})
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            Monthly Summary ({monthKey})
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card>
+            <Card className="border-slate-200 bg-white shadow-sm">
               <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Utensils className="h-4 w-4 text-primary" />
-                  My Meals This Month
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                  Meals This Month
                 </CardDescription>
-                <CardTitle className="text-2xl">{summary?.my_meals ?? 0}</CardTitle>
+                <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
+                  {summary?.my_meals ?? 0}
+                </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Current Meal Rate: <strong>{formatBDT(summary?.meal_rate ?? 0)}</strong>
+              <CardContent className="text-xs text-slate-500">
+                Meal Rate: <strong className="text-slate-800">{formatBDT(summary?.meal_rate ?? 0)}</strong>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="border-slate-200 bg-white shadow-sm">
               <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Coins className="h-4 w-4 text-emerald-600" />
-                  My Deposit (জমা)
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                  Total Deposit (জমা)
                 </CardDescription>
-                <CardTitle className="text-2xl text-emerald-700">
+                <CardTitle className="text-2xl font-semibold tabular-nums text-emerald-700">
                   {formatBDT(summary?.my_total_deposit ?? 0)}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Confirmed deposits recorded by Admin/Accountant
+              <CardContent className="text-xs text-slate-500">
+                Verified cash &amp; online deposits
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="border-slate-200 bg-white shadow-sm">
               <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Receipt className="h-4 w-4 text-slate-600" />
-                  My Expense (খরচ)
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                  Total Expense (খরচ)
                 </CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
                   {formatBDT(summary?.my_total_expense ?? 0)}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
+              <CardContent className="text-xs text-slate-500">
                 Meals ({formatBDT(summary?.my_meal_cost ?? 0)}) + Shared (
                 {formatBDT(summary?.my_shared_cost ?? 0)})
               </CardContent>
@@ -107,19 +108,18 @@ export const MemberDashboardPage: React.FC = () => {
             <Card
               className={
                 (summary?.my_due ?? 0) > 0
-                  ? 'border-rose-200 bg-rose-50/40'
-                  : 'border-emerald-200 bg-emerald-50/40'
+                  ? 'border-rose-200 bg-rose-50/40 shadow-sm'
+                  : 'border-emerald-200 bg-emerald-50/40 shadow-sm'
               }
             >
               <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Calculator className="h-4 w-4" />
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-600">
                   {(summary?.my_due ?? 0) > 0
                     ? 'Due to Pay (দিবে)'
-                    : 'Receivable from Manager (পাবে)'}
+                    : 'Receivable (পাবে)'}
                 </CardDescription>
                 <CardTitle
-                  className={`text-2xl ${
+                  className={`text-2xl font-semibold tabular-nums ${
                     (summary?.my_due ?? 0) > 0 ? 'text-rose-700' : 'text-emerald-700'
                   }`}
                 >
@@ -128,8 +128,8 @@ export const MemberDashboardPage: React.FC = () => {
                     : formatBDT(summary?.my_receivable ?? 0)}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Auto-calculated from mess total bazar & meals
+              <CardContent className="text-xs text-slate-500">
+                Auto-calculated from total bazar &amp; meals
               </CardContent>
             </Card>
           </div>

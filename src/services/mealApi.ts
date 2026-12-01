@@ -3,8 +3,10 @@ import { getMonthDateRange } from '@/lib/utils';
 import type {
   DailyMealSheetRow,
   DepositRecord,
+  DepositRequest,
   ExpenseCategory,
   ExpenseRecord,
+  FloorRunningSummaryRow,
   MealAutomationSettings,
   MealChangeLog,
   MealMode,
@@ -12,8 +14,10 @@ import type {
   MealSession,
   MealStatus,
   MemberMealSchedule,
+  MessPaymentSettings,
   MonthlySettlementRow,
   MyFinancialSummary,
+  OnlinePaymentMethod,
   PaymentMethod,
   Profile,
   UserRole,
@@ -302,6 +306,114 @@ export async function deleteDeposit(id: string): Promise<void> {
   const supabase = getSupabaseClient();
   const { error } = await supabase.from('deposits').delete().eq('id', id);
   if (error) throw new Error(error.message);
+}
+
+export async function fetchMessPaymentSettings(): Promise<MessPaymentSettings> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('mess_payment_settings')
+    .select('*')
+    .eq('id', 1)
+    .single();
+  if (error) throw new Error(error.message);
+  return data as MessPaymentSettings;
+}
+
+export async function updateMessPaymentSettings(
+  updates: Partial<
+    Pick<
+      MessPaymentSettings,
+      | 'bkash_number'
+      | 'nagad_number'
+      | 'rocket_number'
+      | 'bank_details'
+      | 'bkash_charge_pct'
+      | 'nagad_charge_pct'
+      | 'rocket_charge_pct'
+      | 'payment_instructions'
+    >
+  >,
+  updatedBy: string
+): Promise<MessPaymentSettings> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('mess_payment_settings')
+    .update({ ...updates, updated_by: updatedBy })
+    .eq('id', 1)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as MessPaymentSettings;
+}
+
+export async function fetchDepositRequests(memberId?: string): Promise<DepositRequest[]> {
+  const supabase = getSupabaseClient();
+  let query = supabase
+    .from('deposit_requests')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (memberId) {
+    query = query.eq('member_id', memberId);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as DepositRequest[];
+}
+
+export async function submitOnlineDepositRequest(params: {
+  memberId: string;
+  depositDate: string;
+  amount: number;
+  cashoutCharge: number;
+  totalSent: number;
+  paymentMethod: OnlinePaymentMethod;
+  senderAccount: string;
+  transactionId: string;
+  note?: string;
+}): Promise<DepositRequest> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('deposit_requests')
+    .insert({
+      member_id: params.memberId,
+      deposit_date: params.depositDate,
+      amount: params.amount,
+      cashout_charge: params.cashoutCharge,
+      total_sent: params.totalSent,
+      payment_method: params.paymentMethod,
+      sender_account: params.senderAccount.trim(),
+      transaction_id: params.transactionId.trim(),
+      note: params.note?.trim() || null,
+      status: 'pending',
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as DepositRequest;
+}
+
+export async function reviewDepositRequest(params: {
+  requestId: string;
+  action: 'approve' | 'reject';
+  reviewNote?: string;
+}): Promise<DepositRequest> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('review_deposit_request', {
+    p_request_id: params.requestId,
+    p_action: params.action,
+    p_review_note: params.reviewNote ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as DepositRequest;
+}
+
+export async function fetchTodayRunningSummary(date?: string): Promise<FloorRunningSummaryRow[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_today_running_summary', {
+    p_date: date ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as FloorRunningSummaryRow[];
 }
 
 export async function fetchExpensesForMonth(monthKey: string): Promise<ExpenseRecord[]> {

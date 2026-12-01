@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -303,15 +303,25 @@ export const LoginPage: React.FC = () => {
                 </Button>
               </form>
 
-              <div className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
-                New mess member?{' '}
-                <button
-                  type="button"
-                  onClick={() => switchView('signup')}
-                  className="font-semibold text-emerald-700 hover:underline"
-                >
-                  Member Sign Up
-                </button>
+              <div className="space-y-2 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+                <div>
+                  New mess member?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchView('signup')}
+                    className="font-semibold text-emerald-700 hover:underline"
+                  >
+                    Member Sign Up
+                  </button>
+                </div>
+                <div>
+                  <Link
+                    to="/overview"
+                    className="font-medium text-slate-700 underline-offset-2 hover:text-slate-900 hover:underline"
+                  >
+                    View Today&apos;s Running Meals (No login required) →
+                  </Link>
+                </div>
               </div>
             </>
           )}

@@ -187,4 +187,53 @@ describe('Monthly Mess Financial Calculations', () => {
     expect(report.mealRate).toBe(0);
     expect(report.totalMeals).toBe(0);
   });
+
+  it('excludes future scheduled meals after asOfDate from consumed billing calculations', () => {
+    const members = [makeMember('m1', 'Abdullah')];
+    const meals: MealRecord[] = [
+      {
+        id: 'today-1',
+        member_id: 'm1',
+        meal_date: '2026-12-01',
+        session: 'lunch',
+        status: 'ON',
+        updated_by: 'm1',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      // Future scheduled meals should NOT count in consumed meals as of 2026-12-01
+      {
+        id: 'future-1',
+        member_id: 'm1',
+        meal_date: '2026-12-10',
+        session: 'lunch',
+        status: 'ON',
+        updated_by: 'm1',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'future-2',
+        member_id: 'm1',
+        meal_date: '2026-12-11',
+        session: 'dinner',
+        status: 'ON',
+        updated_by: 'm1',
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+    ];
+
+    const report = calculateMonthlyFinancialReport({
+      monthKey: '2026-12',
+      members,
+      meals,
+      deposits: [],
+      expenses: [],
+      asOfDate: '2026-12-01',
+    });
+
+    expect(report.totalMeals).toBe(1);
+    expect(report.rows[0].meals_count).toBe(1);
+  });
 });

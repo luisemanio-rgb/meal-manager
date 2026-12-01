@@ -1,15 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Calendar,
-  CalendarRange,
   CheckCircle2,
-  Clock,
   Lock,
-  Moon,
   RefreshCw,
-  Repeat,
   ShieldOff,
-  Sun,
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -364,16 +358,14 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
         <CardHeader className="border-b border-slate-100 bg-slate-50/70 pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-emerald-700">
-                <Calendar className="h-3.5 w-3.5" />
-                <span>Today&apos;s Date ({schedule.timezoneLabel})</span>
-              </div>
-              <CardTitle className="mt-1 text-xl text-slate-900">{schedule.formattedDate}</CardTitle>
-              <CardDescription className="mt-0.5 flex items-center gap-1.5 text-slate-500">
-                <Clock className="h-3.5 w-3.5" />
-                <span>
-                  Bangladesh Time: <strong className="text-slate-800">{schedule.formattedTime}</strong> ({schedule.localDate})
-                </span>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Today&apos;s Date · {schedule.timezoneLabel}
+              </p>
+              <CardTitle className="mt-1 text-xl font-semibold text-slate-900">
+                {schedule.formattedDate}
+              </CardTitle>
+              <CardDescription className="mt-0.5 text-xs text-slate-500">
+                Bangladesh Time: <strong className="text-slate-800">{schedule.formattedTime}</strong> ({schedule.localDate})
               </CardDescription>
             </div>
 
@@ -430,16 +422,13 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
 
           {/* Meal Mode Preference: Daily vs Auto (Continuous) */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <div className="flex items-start gap-2.5">
-              <Repeat className="mt-0.5 h-4 w-4 text-slate-600" />
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Meal Mode</p>
-                <p className="text-xs text-slate-500">
-                  {mealMode === 'continuous'
-                    ? 'Auto (Continuous): Stays ON daily unless you turn specific days OFF.'
-                    : 'Daily Reset: Resets to OFF at midnight; open daily from 10:00 AM.'}
-                </p>
-              </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Meal Mode</p>
+              <p className="text-xs text-slate-500">
+                {mealMode === 'continuous'
+                  ? 'Auto (Continuous): Stays ON daily unless you turn specific days OFF.'
+                  : 'Daily Reset: Resets to OFF at midnight; open daily from 10:00 AM.'}
+              </p>
             </div>
             <div className="inline-flex rounded-lg bg-slate-200/70 p-1" role="group" aria-label="Meal mode">
               <button
@@ -506,14 +495,9 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-                    <Sun className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900">Lunch</h4>
-                    <p className="text-xs text-slate-500">Daytime meal</p>
-                  </div>
+                <div>
+                  <h4 className="font-semibold text-slate-900">Lunch</h4>
+                  <p className="text-xs text-slate-500">Daytime session</p>
                 </div>
                 <Badge variant={todayMeals.lunch === 'ON' ? 'success' : 'secondary'}>
                   {todayMeals.lunch}
@@ -549,14 +533,9 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
 
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700">
-                    <Moon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900">Dinner</h4>
-                    <p className="text-xs text-slate-500">Night meal</p>
-                  </div>
+                <div>
+                  <h4 className="font-semibold text-slate-900">Dinner</h4>
+                  <p className="text-xs text-slate-500">Night session</p>
                 </div>
                 <Badge variant={todayMeals.dinner === 'ON' ? 'success' : 'secondary'}>
                   {todayMeals.dinner}
@@ -644,8 +623,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
       {/* Advance Meal Scheduler by Date Range */}
       <Card className="border-slate-200 bg-white shadow-sm">
         <CardHeader className="border-b border-slate-100 pb-4">
-          <CardTitle className="flex items-center gap-2 text-base text-slate-900">
-            <CalendarRange className="h-4 w-4 text-emerald-700" />
+          <CardTitle className="text-base font-semibold text-slate-900">
             Schedule Meals by Date (Advance ON / OFF)
           </CardTitle>
           <CardDescription className="text-xs text-slate-500">

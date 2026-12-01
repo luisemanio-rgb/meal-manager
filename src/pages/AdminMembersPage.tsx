@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, Shield, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Loader2, Shield } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminUpdateMemberAccess, fetchAllProfiles } from '@/services/mealApi';
 import type { Profile, UserRole } from '@/types/database';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export const AdminMembersPage: React.FC = () => {
@@ -65,10 +67,9 @@ export const AdminMembersPage: React.FC = () => {
         {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
         {successMsg && <Alert variant="success">{successMsg}</Alert>}
 
-        <Card>
+        <Card className="border-slate-200 bg-white shadow-sm">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Users className="h-5 w-5 text-primary" />
+            <CardTitle className="text-base font-semibold text-slate-900">
               Registered Accounts ({members.length})
             </CardTitle>
             <CardDescription>
@@ -90,7 +91,8 @@ export const AdminMembersPage: React.FC = () => {
                       <th className="py-2 pr-4">Member</th>
                       <th className="py-2 pr-4">Room / Phone</th>
                       <th className="py-2 pr-4">Role</th>
-                      <th className="py-2">Status</th>
+                      <th className="py-2 pr-4">Status</th>
+                      <th className="py-2 text-right">Statement</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -133,7 +135,7 @@ export const AdminMembersPage: React.FC = () => {
                               <option value="admin">Admin</option>
                             </select>
                           </td>
-                          <td className="py-3">
+                          <td className="py-3 pr-4">
                             <button
                               type="button"
                               disabled={isSelf || busyId === m.id}
@@ -144,6 +146,11 @@ export const AdminMembersPage: React.FC = () => {
                                 {m.is_active ? 'Active' : 'Inactive'}
                               </Badge>
                             </button>
+                          </td>
+                          <td className="py-3 text-right">
+                            <Button variant="outline" size="sm" asChild>
+                              <Link to={`/admin/members/${m.id}`}>View Statement</Link>
+                            </Button>
                           </td>
                         </tr>
                       );

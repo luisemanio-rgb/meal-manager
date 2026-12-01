@@ -32,16 +32,18 @@ export function calculateMonthlyFinancialReport(params: {
   meals: MealRecord[];
   deposits: DepositRecord[];
   expenses: ExpenseRecord[];
+  asOfDate?: string;
 }): MonthlyFinancialReport {
-  const { monthKey, members, meals, deposits, expenses } = params;
+  const { monthKey, members, meals, deposits, expenses, asOfDate } = params;
   const { start, end } = getMonthDateRange(monthKey);
+  const effectiveEnd = asOfDate && asOfDate < end ? asOfDate : end;
 
   const activeMembers = members
     .filter((m) => m.is_active)
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 
   const monthMeals = meals.filter(
-    (m) => m.meal_date >= start && m.meal_date <= end && m.status === 'ON'
+    (m) => m.meal_date >= start && m.meal_date <= effectiveEnd && m.status === 'ON'
   );
   const monthDeposits = deposits.filter((d) => d.deposit_date >= start && d.deposit_date <= end);
   const monthExpenses = expenses.filter((e) => e.expense_date >= start && e.expense_date <= end);

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, KeyRound, Loader2, User } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { updateOwnProfile } from '@/services/mealApi';
@@ -89,8 +89,7 @@ export const ProfilePage: React.FC = () => {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="flex items-center gap-2">
-                  <User className="h-5 w-5 text-primary" />
+                <CardTitle className="text-base font-semibold text-slate-900">
                   Profile Information
                 </CardTitle>
                 <CardDescription>
@@ -165,8 +164,7 @@ export const ProfilePage: React.FC = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-primary" />
+            <CardTitle className="text-base font-semibold text-slate-900">
               Change Password
             </CardTitle>
             <CardDescription>

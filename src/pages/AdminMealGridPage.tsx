@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, History } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import {
@@ -94,10 +93,9 @@ export const AdminMealGridPage: React.FC = () => {
           </div>
         </div>
 
-        <Card>
+        <Card className="border-slate-200 bg-white shadow-sm">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CalendarDays className="h-4 w-4 text-primary" />
+            <CardTitle className="text-base font-semibold text-slate-900">
               Meal Sheet ({monthKey})
             </CardTitle>
             <CardDescription>
@@ -159,10 +157,9 @@ export const AdminMealGridPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-slate-200 bg-white shadow-sm">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <History className="h-4 w-4 text-primary" />
+            <CardTitle className="text-base font-semibold text-slate-900">
               Recent Meal Change Audit Trail
             </CardTitle>
           </CardHeader>
