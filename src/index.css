@@ -4,24 +4,24 @@
 
 @layer base {
   :root {
-    --background: 214 38% 91%;
-    --foreground: 222 47% 11%;
+    --background: 219 60% 97%;
+    --foreground: 218 54% 19%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 218 54% 19%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 218 54% 19%;
     --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 94%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 95%;
-    --muted-foreground: 215 16% 42%;
-    --accent: 168 76% 92%;
-    --accent-foreground: 173 80% 24%;
-    --destructive: 0 84% 60%;
+    --secondary: 215 35% 95%;
+    --secondary-foreground: 218 54% 19%;
+    --muted: 216 33% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 163 80% 93%;
+    --accent-foreground: 163 80% 24%;
+    --destructive: 356 80% 56%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 28% 86%;
-    --input: 214 28% 84%;
+    --border: 214 32% 91%;
+    --input: 214 32% 88%;
     --ring: 221 83% 53%;
     --radius: 0.875rem;
   }
@@ -31,13 +31,13 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans;
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    @apply bg-[#F3F6FC] text-[#172B4D] font-sans;
+    font-family: 'Inter', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
     letter-spacing: -0.01em;
   }
 
   h1, h2, h3, h4 {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', 'Inter', system-ui, -apple-system, sans-serif;
     letter-spacing: -0.02em;
   }
 }

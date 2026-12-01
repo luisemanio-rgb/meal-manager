@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CreditCard } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { MemberMealControl } from '@/components/meals/MemberMealControl';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,9 +35,9 @@ export const MemberDashboardPage: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               {profile.full_name}
             </h1>
             <p className="text-sm text-slate-500">
@@ -45,10 +45,15 @@ export const MemberDashboardPage: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
+            <Button
+              variant="outline"
+              asChild
+              className="rounded-xl border-slate-200/90 bg-white text-slate-800 shadow-xs hover:bg-slate-50"
+            >
               <Link to="/member/history" className="gap-2">
+                <CreditCard className="h-4 w-4 text-blue-600" />
                 Deposits &amp; Online Pay
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 text-slate-400" />
               </Link>
             </Button>
           </div>

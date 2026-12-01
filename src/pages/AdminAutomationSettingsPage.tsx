@@ -303,36 +303,43 @@ export const AdminAutomationSettingsPage: React.FC = () => {
         </div>
 
         {/* Clear Automation Status Overview */}
-        <Card className="border-emerald-200 bg-emerald-50/40">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-[#081A33] via-[#0B1F3A] to-[#0f2b54] text-white shadow-lg shadow-[#081A33]/15">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center justify-between text-base">
+            <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base text-white">
               <span className="flex items-center gap-2">
-                <CalendarClock className="h-5 w-5 text-primary" />
+                <CalendarClock className="h-5 w-5 text-[#14B88A]" />
                 Current Automation Status
               </span>
-              <Badge variant={liveSchedule.isOpen ? 'success' : 'warning'}>
+              <Badge
+                variant={liveSchedule.isOpen ? 'success' : 'warning'}
+                className={
+                  liveSchedule.isOpen
+                    ? 'border border-emerald-400/30 bg-emerald-400/20 text-emerald-100'
+                    : 'border border-amber-300/50 bg-amber-300/95 text-amber-950'
+                }
+              >
                 {liveSchedule.statusMessage}
               </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border bg-card p-3">
-              <p className="text-xs text-muted-foreground">Automatic Scheduling</p>
-              <p className="mt-1 font-bold text-foreground">
+            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+              <p className="text-xs text-slate-300">Automatic Scheduling</p>
+              <p className="mt-1 font-bold text-white">
                 {automationEnabled ? 'ON' : 'OFF'}
               </p>
             </div>
-            <div className="rounded-lg border bg-card p-3">
-              <p className="text-xs text-muted-foreground">Daily Reset</p>
-              <p className="mt-1 font-bold text-foreground">{liveSchedule.resetTimeLabel}</p>
+            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+              <p className="text-xs text-slate-300">Daily Reset</p>
+              <p className="mt-1 font-bold text-white tabular-nums">{liveSchedule.resetTimeLabel}</p>
             </div>
-            <div className="rounded-lg border bg-card p-3">
-              <p className="text-xs text-muted-foreground">Meal Selection Opens</p>
-              <p className="mt-1 font-bold text-foreground">{liveSchedule.activationTimeLabel}</p>
+            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+              <p className="text-xs text-slate-300">Meal Selection Opens</p>
+              <p className="mt-1 font-bold text-white tabular-nums">{liveSchedule.activationTimeLabel}</p>
             </div>
-            <div className="rounded-lg border bg-card p-3">
-              <p className="text-xs text-muted-foreground">Timezone</p>
-              <p className="mt-1 font-bold text-foreground">{liveSchedule.timezoneLabel}</p>
+            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+              <p className="text-xs text-slate-300">Timezone</p>
+              <p className="mt-1 font-bold text-white">{liveSchedule.timezoneLabel}</p>
             </div>
           </CardContent>
         </Card>

@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
+  CalendarCheck2,
+  CalendarDays,
   CheckCircle2,
+  Clock,
+  History,
   Lock,
   RefreshCw,
+  RotateCcw,
   ShieldOff,
   Trash2,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { MealCalendarPreviewDialog } from '@/components/meals/MealCalendarPreviewDialog';
@@ -386,34 +393,33 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
     }
   };
 
-  const statusBannerVariant =
-    schedule.reason === 'admin_disabled'
-      ? 'destructive'
-      : schedule.isOpen
-        ? 'success'
-        : 'warning';
-
   const bothOn = tomorrowMeals.lunch === 'ON' && tomorrowMeals.dinner === 'ON';
   const bothOff = tomorrowMeals.lunch === 'OFF' && tomorrowMeals.dinner === 'OFF';
 
   return (
     <div className="space-y-5">
-      <Card className="overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-md shadow-slate-900/[0.04]">
-        <CardHeader className="border-b border-slate-800 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 pb-4 text-white">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-300">
-                Today&apos;s Date · {schedule.timezoneLabel}
-              </p>
-              <CardTitle className="mt-1 text-xl font-bold text-white">
-                {schedule.formattedDate}
-              </CardTitle>
-              <CardDescription className="mt-0.5 text-xs text-slate-300">
-                Bangladesh Time: <strong className="text-white">{schedule.formattedTime}</strong> ({schedule.localDate})
-              </CardDescription>
+      <Card className="overflow-hidden rounded-2xl border-[#E2E8F0] bg-white shadow-[0_4px_20px_-4px_rgba(11,31,58,0.08)]">
+        <CardHeader className="relative overflow-hidden border-b border-slate-800/80 bg-gradient-to-r from-[#081A33] via-[#0B1F3A] to-[#0f2b54] px-5 py-4 text-white sm:px-6 sm:py-5">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-blue-500/15 blur-2xl" />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-lg shadow-indigo-500/30">
+                <CalendarDays className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-300">
+                  Today&apos;s Date · {schedule.timezoneLabel}
+                </p>
+                <CardTitle className="mt-0.5 text-xl font-bold text-white sm:text-2xl">
+                  {schedule.formattedDate}
+                </CardTitle>
+                <CardDescription className="mt-0.5 text-xs text-slate-300">
+                  Bangladesh Time: <strong className="text-white">{schedule.formattedTime}</strong> ({schedule.localDate})
+                </CardDescription>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <MealCalendarPreviewDialog
                 monthKey={schedule.monthKey}
                 todayDate={schedule.localDate}
@@ -421,7 +427,19 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                 schedules={savedSchedules}
                 mealMode={mealMode}
               />
-              <Badge variant={schedule.isOpen ? 'success' : 'warning'} className="rounded-full px-3">
+              <Badge
+                variant={schedule.isOpen ? 'success' : 'warning'}
+                className={`gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-xs ${
+                  schedule.isOpen
+                    ? 'border border-emerald-400/30 bg-emerald-400/20 text-emerald-100'
+                    : 'border border-amber-300/60 bg-amber-300/95 text-amber-950'
+                }`}
+              >
+                {schedule.isOpen ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5" />
+                )}
                 {schedule.isOpen ? 'Selection Open' : 'Selection Locked'}
               </Badge>
               {!initialSettings && (
@@ -431,7 +449,7 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                   onClick={() => void loadData()}
                   title="Refresh meal status"
                   aria-label="Refresh meal status"
-                  className="border-slate-700 bg-slate-800/80 text-slate-100 hover:bg-slate-700 hover:text-white"
+                  className="h-9 w-9 rounded-xl border-white/15 bg-white/10 text-slate-100 hover:bg-white/20 hover:text-white"
                 >
                   <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                 </Button>
@@ -440,26 +458,44 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4 pt-5">
+        <CardContent className="space-y-3.5 p-4 sm:p-6">
           {/* Status Banner */}
-          <Alert variant={statusBannerVariant} className="flex items-start gap-2.5">
-            {schedule.reason === 'admin_disabled' ? (
-              <ShieldOff className="mt-0.5 h-5 w-5 shrink-0" />
-            ) : schedule.isOpen ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-            ) : (
-              <Lock className="mt-0.5 h-5 w-5 shrink-0" />
-            )}
-            <div className="space-y-1">
-              <p className="font-semibold">{schedule.statusMessage}</p>
-              <p className="text-xs opacity-90">
+          <div
+            className={`flex items-center gap-3.5 rounded-xl border px-4 py-3 ${
+              schedule.reason === 'admin_disabled'
+                ? 'border-rose-200 bg-gradient-to-r from-rose-50 to-rose-50/60 text-rose-900'
+                : schedule.isOpen
+                  ? 'border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50/60 text-emerald-950'
+                  : 'border-amber-200/90 bg-gradient-to-r from-amber-50 via-amber-50/80 to-orange-50/50 text-amber-950'
+            }`}
+          >
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                schedule.reason === 'admin_disabled'
+                  ? 'bg-rose-100 text-rose-600'
+                  : schedule.isOpen
+                    ? 'bg-emerald-100 text-emerald-600'
+                    : 'bg-amber-100 text-amber-600'
+              }`}
+            >
+              {schedule.reason === 'admin_disabled' ? (
+                <ShieldOff className="h-5 w-5" />
+              ) : schedule.isOpen ? (
+                <CheckCircle2 className="h-5 w-5" />
+              ) : (
+                <Bell className="h-5 w-5 fill-amber-500/20" />
+              )}
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold">{schedule.statusMessage}</p>
+              <p className="text-xs opacity-80">
                 {schedule.previousDayClosedMessage}{' '}
                 {schedule.automationEnabled && schedule.isOpen
                   ? `Next cut-off & lock at ${schedule.resetTimeLabel}.`
                   : ''}
               </p>
             </div>
-          </Alert>
+          </div>
 
           {confirmation && (
             <Alert variant="success" className="flex items-center gap-2">
@@ -471,23 +507,28 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
           {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
 
           {/* Meal Mode Preference: Daily vs Auto (Continuous) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3.5">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">Meal Mode</p>
-              <p className="text-xs text-slate-600">
-                {mealMode === 'continuous'
-                  ? 'Auto (Continuous): Stays ON daily unless you turn specific days OFF.'
-                  : `Daily Reset: Resets to OFF at ${schedule.resetTimeLabel}; opens daily at ${schedule.activationTimeLabel}.`}
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/90 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100/80 text-blue-600">
+                <UtensilsCrossed className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-900">Meal Mode</p>
+                <p className="text-xs text-slate-600">
+                  {mealMode === 'continuous'
+                    ? 'Auto (Continuous): Stays ON daily unless you turn specific days OFF.'
+                    : `Daily Reset: Resets to OFF at ${schedule.resetTimeLabel}; opens daily at ${schedule.activationTimeLabel}.`}
+                </p>
+              </div>
             </div>
-            <div className="inline-flex rounded-xl bg-slate-200/80 p-1" role="group" aria-label="Meal mode">
+            <div className="inline-flex rounded-full border border-slate-200/80 bg-white p-1 shadow-xs" role="group" aria-label="Meal mode">
               <button
                 type="button"
                 disabled={!schedule.isOpen || savingAction === 'mode'}
                 onClick={() => void handleModeChange('daily')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                   mealMode === 'daily'
-                    ? 'bg-blue-600 text-white shadow-sm'
+                    ? 'bg-blue-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -497,9 +538,9 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                 type="button"
                 disabled={!schedule.isOpen || savingAction === 'mode'}
                 onClick={() => void handleModeChange('continuous')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                   mealMode === 'continuous'
-                    ? 'bg-emerald-600 text-white shadow-sm'
+                    ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -509,9 +550,11 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
           </div>
 
           {/* Today's Locked Meals Strip (Permanent after configured reset/cut-off time) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/90 bg-amber-50/60 p-3.5">
-            <div className="flex items-start gap-2.5">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                <CalendarCheck2 className="h-4 w-4" />
+              </div>
               <div>
                 <p className="text-sm font-semibold text-slate-900">
                   Today&apos;s Meal Status ({schedule.localDate})
@@ -521,25 +564,52 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Badge variant={todayMeals.lunch === 'ON' ? 'success' : 'secondary'}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  todayMeals.lunch === 'ON'
+                    ? 'border-emerald-200 bg-white text-emerald-800'
+                    : 'border-slate-200 bg-white/80 text-slate-600'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    todayMeals.lunch === 'ON' ? 'bg-emerald-500' : 'bg-slate-400'
+                  }`}
+                />
                 Today Lunch: {todayMeals.lunch}
-              </Badge>
-              <Badge variant={todayMeals.dinner === 'ON' ? 'success' : 'secondary'}>
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  todayMeals.dinner === 'ON'
+                    ? 'border-emerald-200 bg-white text-emerald-800'
+                    : 'border-slate-200 bg-white/80 text-slate-600'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    todayMeals.dinner === 'ON' ? 'bg-emerald-500' : 'bg-slate-400'
+                  }`}
+                />
                 Today Dinner: {todayMeals.dinner}
-              </Badge>
+              </span>
             </div>
           </div>
 
           {/* Quick Both Meals Action for TOMORROW */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/75 p-3.5">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">
-                Tomorrow&apos;s Meals ({tomorrowDate}) — Cut-off at {schedule.resetTimeLabel}
-              </p>
-              <p className="text-xs text-slate-600">
-                Set your Lunch &amp; Dinner for tomorrow before {schedule.resetTimeLabel}. After {schedule.resetTimeLabel}, changes lock permanently.
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-200/80 bg-gradient-to-r from-purple-50/75 via-fuchsia-50/45 to-rose-50/65 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-700">
+                <Clock className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Tomorrow&apos;s Meals ({tomorrowDate}) — Cut-off at {schedule.resetTimeLabel}
+                </p>
+                <p className="text-xs text-slate-600">
+                  Set your Lunch &amp; Dinner for tomorrow before {schedule.resetTimeLabel}. After {schedule.resetTimeLabel}, changes lock permanently.
+                </p>
+              </div>
             </div>
             <div className="flex gap-2" role="group" aria-label="Both meals control">
               <Button
@@ -549,7 +619,11 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                 disabled={!schedule.isOpen || savingAction !== null}
                 onClick={() => void handleToggleBoth('ON')}
                 aria-label="Both ON"
-                className={bothOn ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-white'}
+                className={
+                  bothOn
+                    ? 'rounded-xl bg-emerald-600 text-white shadow-xs hover:bg-emerald-700'
+                    : 'rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }
               >
                 Both ON
               </Button>
@@ -560,7 +634,11 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                 disabled={!schedule.isOpen || savingAction !== null}
                 onClick={() => void handleToggleBoth('OFF')}
                 aria-label="Both OFF"
-                className={!bothOff ? 'bg-white' : ''}
+                className={
+                  bothOff
+                    ? 'rounded-xl bg-rose-500 text-white shadow-xs hover:bg-rose-600'
+                    : 'rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }
               >
                 Both OFF
               </Button>
@@ -569,18 +647,28 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
 
           {/* Lunch & Dinner Individual Controls for TOMORROW */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 bg-emerald-50/20 p-4 shadow-sm">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h4 className="font-semibold text-slate-900">Tomorrow&apos;s Lunch ({tomorrowDate})</h4>
-                  <p className="text-xs text-slate-500">Daytime session · Deducts 2:00 PM</p>
+            <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/45 p-4 shadow-xs">
+              <div className="mb-3.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm shadow-emerald-600/25">
+                    <UtensilsCrossed className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      Tomorrow&apos;s Lunch ({tomorrowDate})
+                    </h4>
+                    <p className="text-xs text-slate-500">Daytime session · Deducts 2:00 PM</p>
+                  </div>
                 </div>
-                <Badge variant={tomorrowMeals.lunch === 'ON' ? 'success' : 'secondary'}>
+                <Badge
+                  variant={tomorrowMeals.lunch === 'ON' ? 'success' : 'secondary'}
+                  className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                >
                   {tomorrowMeals.lunch}
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Lunch control">
+              <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Lunch control">
                 <Button
                   type="button"
                   variant={tomorrowMeals.lunch === 'ON' ? 'default' : 'outline'}
@@ -589,8 +677,8 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                   aria-label="Lunch ON"
                   className={
                     tomorrowMeals.lunch === 'ON'
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
-                      : 'bg-white'
+                      ? 'rounded-xl bg-emerald-600 font-semibold text-white shadow-sm hover:bg-emerald-700'
+                      : 'rounded-xl border-emerald-200/90 bg-white font-semibold text-slate-700 hover:bg-emerald-50'
                   }
                 >
                   ON
@@ -601,25 +689,39 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                   disabled={!schedule.isOpen || savingAction !== null}
                   onClick={() => void handleToggle('lunch', 'OFF')}
                   aria-label="Lunch OFF"
-                  className={tomorrowMeals.lunch !== 'OFF' ? 'bg-white' : 'shadow-sm'}
+                  className={
+                    tomorrowMeals.lunch === 'OFF'
+                      ? 'rounded-xl bg-rose-600 font-semibold text-white shadow-sm hover:bg-rose-700'
+                      : 'rounded-xl border-emerald-200/90 bg-white font-semibold text-slate-700 hover:bg-slate-50'
+                  }
                 >
                   OFF
                 </Button>
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 border-t-4 border-t-blue-600 bg-blue-50/20 p-4 shadow-sm">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h4 className="font-semibold text-slate-900">Tomorrow&apos;s Dinner ({tomorrowDate})</h4>
-                  <p className="text-xs text-slate-500">Night session · Deducts 8:00 PM</p>
+            <div className="rounded-xl border border-indigo-200/90 bg-indigo-50/45 p-4 shadow-xs">
+              <div className="mb-3.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white shadow-sm shadow-indigo-600/25">
+                    <UtensilsCrossed className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      Tomorrow&apos;s Dinner ({tomorrowDate})
+                    </h4>
+                    <p className="text-xs text-slate-500">Night session · Deducts 8:00 PM</p>
+                  </div>
                 </div>
-                <Badge variant={tomorrowMeals.dinner === 'ON' ? 'success' : 'secondary'}>
+                <Badge
+                  variant={tomorrowMeals.dinner === 'ON' ? 'success' : 'secondary'}
+                  className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                >
                   {tomorrowMeals.dinner}
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Dinner control">
+              <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Dinner control">
                 <Button
                   type="button"
                   variant={tomorrowMeals.dinner === 'ON' ? 'default' : 'outline'}
@@ -628,8 +730,8 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                   aria-label="Dinner ON"
                   className={
                     tomorrowMeals.dinner === 'ON'
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
-                      : 'bg-white'
+                      ? 'rounded-xl bg-emerald-600 font-semibold text-white shadow-sm hover:bg-emerald-700'
+                      : 'rounded-xl border-indigo-200/90 bg-white font-semibold text-slate-700 hover:bg-indigo-50'
                   }
                 >
                   ON
@@ -640,7 +742,11 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                   disabled={!schedule.isOpen || savingAction !== null}
                   onClick={() => void handleToggle('dinner', 'OFF')}
                   aria-label="Dinner OFF"
-                  className={tomorrowMeals.dinner !== 'OFF' ? 'bg-white' : 'shadow-sm'}
+                  className={
+                    tomorrowMeals.dinner === 'OFF'
+                      ? 'rounded-xl bg-indigo-600 font-semibold text-white shadow-sm hover:bg-indigo-700'
+                      : 'rounded-xl border-indigo-200/90 bg-white font-semibold text-slate-700 hover:bg-slate-50'
+                  }
                 >
                   OFF
                 </Button>
@@ -648,34 +754,41 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-100/80 px-3 py-2 text-xs text-slate-600">
-            <span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5 text-blue-600" />
               Automatic Scheduling:{' '}
-              <strong className="text-slate-900">
+              <Badge
+                variant={schedule.automationEnabled ? 'success' : 'warning'}
+                className="rounded-full px-2 py-0 text-[10px] font-bold"
+              >
                 {schedule.automationEnabled ? 'ON' : 'OFF'}
-              </strong>
+              </Badge>
             </span>
-            <span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-indigo-600" />
               Daily Reset: <strong className="text-slate-900">{schedule.resetTimeLabel}</strong>
             </span>
-            <span>
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5 text-sky-600" />
               Opens: <strong className="text-slate-900">{schedule.activationTimeLabel}</strong>
             </span>
           </div>
 
           {logs.length > 0 && (
             <div className="pt-1">
-              <h5 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <h5 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <History className="h-3.5 w-3.5 text-slate-400" />
                 Recent Meal Changes
               </h5>
-              <div className="divide-y rounded-lg border border-slate-200 text-xs">
+              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/90 bg-slate-50/40 text-xs">
                 {logs.slice(0, 4).map((log) => (
-                  <div key={log.id} className="flex items-center justify-between px-3 py-2">
+                  <div key={log.id} className="flex items-center justify-between px-3.5 py-2.5">
                     <span>
-                      <strong className="capitalize">{log.session}</strong> →{' '}
+                      <strong className="capitalize text-slate-900">{log.session}</strong> →{' '}
                       <Badge
                         variant={log.selected_status === 'ON' ? 'success' : 'secondary'}
-                        className="ml-1"
+                        className="ml-1 rounded-full px-2 py-0 text-[10px]"
                       >
                         {log.selected_status}
                       </Badge>{' '}

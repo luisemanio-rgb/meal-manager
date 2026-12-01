@@ -13,6 +13,7 @@ import {
   Shield,
   User,
   UserPlus,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { getDefaultRouteForRole, type LoginPortal, useAuth } from '@/contexts/AuthContext';
 import { Alert } from '@/components/ui/alert';
@@ -154,17 +155,17 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50/70 to-indigo-100/60 px-4 py-10">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F3F6FC] px-4 py-10 text-[#172B4D]">
       {/* Ambient soft background accents */}
-      <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-200/40 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-teal-200/40 blur-3xl" />
+      <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-200/35 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-emerald-200/30 blur-3xl" />
 
       <div className="relative z-10 mb-6 flex flex-col items-center text-center">
-        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-teal-500 text-base font-extrabold tracking-tight text-white shadow-lg shadow-blue-600/25 ring-4 ring-white/80">
-          MM
+        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2563EB] text-white shadow-lg shadow-blue-600/30 ring-4 ring-white">
+          <UtensilsCrossed className="h-7 w-7" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">MessMeal</h1>
-        <p className="mt-0.5 text-xs font-medium text-slate-500">
+        <h1 className="text-2xl font-bold tracking-tight text-[#172B4D]">MessMeal</h1>
+        <p className="mt-0.5 text-xs font-medium text-[#64748B]">
           Meal Scheduling &amp; Mess Accounting · Asia/Dhaka
         </p>
       </div>

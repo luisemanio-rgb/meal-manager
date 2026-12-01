@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, MapPin, Phone, RefreshCw, ShieldCheck, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Loader2,
+  MapPin,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { getDefaultRouteForRole, useAuth } from '@/contexts/AuthContext';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -131,18 +140,18 @@ export const PublicMealOverviewPage: React.FC = () => {
   const tomorrowTotals = useMemo(() => summarize(tomorrowRows), [tomorrowRows]);
 
   return (
-    <div className="min-h-screen bg-[#e3ebf5]">
-      <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 shadow-sm backdrop-blur-md">
+    <div className="min-h-screen bg-[#F3F6FC] text-[#172B4D]">
+      <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white/95 shadow-xs backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-xs font-extrabold text-white shadow-sm shadow-blue-600/20">
-              MM
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-sm shadow-blue-600/25">
+              <UtensilsCrossed className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="block truncate text-base font-bold leading-tight text-slate-900">
+              <span className="block truncate text-base font-bold leading-tight text-[#172B4D]">
                 MessMeal
               </span>
-              <span className="block truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+              <span className="block truncate text-[11px] font-medium text-[#64748B] sm:text-xs">
                 <span className="sm:hidden">Live Headcount</span>
                 <span className="hidden sm:inline">
                   Live Meal Headcount · {dhakaNow.formattedTime} ({dhakaNow.localDate})
