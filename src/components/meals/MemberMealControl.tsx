@@ -291,16 +291,47 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
     setConfirmation(null);
     setSavingAction('mode');
     try {
+      // Freeze today's locked status in local state before mode switches
+      const frozenTodayStatus = todayMeals;
       if (!initialSettings && isSupabaseConfigured) {
         await setMyMealMode(nextMode);
         await refreshProfile();
         await loadData();
+      } else {
+        setMeals((prev) => {
+          const next = [...prev];
+          if (!next.some((m) => m.meal_date === schedule.localDate && m.session === 'lunch')) {
+            next.push({
+              id: `${memberId}-${schedule.localDate}-lunch`,
+              member_id: memberId,
+              meal_date: schedule.localDate,
+              session: 'lunch',
+              status: frozenTodayStatus.lunch,
+              updated_by: memberId,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            });
+          }
+          if (!next.some((m) => m.meal_date === schedule.localDate && m.session === 'dinner')) {
+            next.push({
+              id: `${memberId}-${schedule.localDate}-dinner`,
+              member_id: memberId,
+              meal_date: schedule.localDate,
+              session: 'dinner',
+              status: frozenTodayStatus.dinner,
+              updated_by: memberId,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            });
+          }
+          return next;
+        });
       }
       setMealMode(nextMode);
       setConfirmation(
         nextMode === 'continuous'
-          ? 'Auto (Continuous) mode enabled: your meals stay ON daily unless you turn specific dates OFF.'
-          : 'Daily Reset mode enabled: your meals reset to OFF each night at 12:00 AM.'
+          ? `Auto (Continuous) mode enabled starting tomorrow (${tomorrowDate}): your meals stay ON daily unless you turn specific dates OFF. Today (${schedule.localDate}) stays locked.`
+          : `Daily Reset mode enabled starting tomorrow (${tomorrowDate}): your meals reset to OFF each night at 12:00 AM. Today (${schedule.localDate}) stays locked.`
       );
       onMealUpdated?.();
     } catch (err) {

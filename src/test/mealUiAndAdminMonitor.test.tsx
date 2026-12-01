@@ -278,4 +278,33 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     await user.click(screen.getByRole('button', { name: 'Close warning' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('keeps today locked at OFF when switching from Daily to Auto (Continuous) mode', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={[]}
+        initialMealMode="daily"
+        nowOverride={new Date('2026-12-01T23:20:00+06:00')}
+      />
+    );
+
+    expect(screen.getByText('Today Lunch: OFF')).toBeInTheDocument();
+    expect(screen.getByText('Today Dinner: OFF')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Auto (Continuous)' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Auto \(Continuous\) mode enabled starting tomorrow \(2026-12-02\)/i)
+      ).toBeInTheDocument();
+    });
+
+    // Today stays permanently locked OFF instead of retroactively flipping ON
+    expect(screen.getByText('Today Lunch: OFF')).toBeInTheDocument();
+    expect(screen.getByText('Today Dinner: OFF')).toBeInTheDocument();
+  });
 });
