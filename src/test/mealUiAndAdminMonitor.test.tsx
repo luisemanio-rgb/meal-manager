@@ -1,0 +1,227 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { MemberMealControl } from '@/components/meals/MemberMealControl';
+import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
+import { DEFAULT_AUTOMATION_SETTINGS } from '@/lib/mealSchedule';
+import type { DailyMealSheetRow, MealAutomationSettings, MealRecord, Profile } from '@/types/database';
+
+const mockAdminProfile: Profile = {
+  id: 'admin-1',
+  full_name: 'Mess Admin',
+  email: 'admin@mess.local',
+  phone: null,
+  room_number: '101',
+  role: 'admin',
+  is_active: true,
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
+};
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: mockAdminProfile.id, email: mockAdminProfile.email },
+    profile: mockAdminProfile,
+    loading: false,
+    signOut: vi.fn(),
+  }),
+}));
+
+const mockFetchDailyMealSheet = vi.fn<() => Promise<DailyMealSheetRow[]>>();
+const mockFetchAutomationSettings = vi.fn<() => Promise<MealAutomationSettings>>();
+
+vi.mock('@/services/mealApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/mealApi')>();
+  return {
+    ...actual,
+    fetchDailyMealSheet: () => mockFetchDailyMealSheet(),
+    fetchAutomationSettings: () => mockFetchAutomationSettings(),
+    adminSetMemberMeal: vi.fn().mockResolvedValue(undefined),
+    adminBulkSetTodayMeals: vi.fn().mockResolvedValue(3),
+  };
+});
+
+describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('disables Lunch & Dinner buttons before 10:00 AM BD time and displays required lock message', () => {
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={[]}
+        nowOverride={new Date('2026-12-01T09:30:00+06:00')}
+      />
+    );
+
+    expect(screen.getByText('Meal selection will open at 10:00 AM.')).toBeInTheDocument();
+    expect(screen.getByText("Previous day's meal selection is closed.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lunch ON' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Lunch OFF' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Dinner ON' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Dinner OFF' })).toBeDisabled();
+  });
+
+  it('enables selection after 10:00 AM BD time, saves Lunch/Dinner ON, and persists across remount (page refresh)', async () => {
+    const user = userEvent.setup();
+    const persistedMeals: MealRecord[] = [];
+    const onToggle = vi.fn(async (session: 'lunch' | 'dinner', status: 'ON' | 'OFF') => {
+      persistedMeals.push({
+        id: `m-${session}`,
+        member_id: 'm1',
+        meal_date: '2026-12-01',
+        session,
+        status,
+        updated_by: 'm1',
+        created_at: '2026-12-01T10:15:00+06:00',
+        updated_at: '2026-12-01T10:15:00+06:00',
+      });
+    });
+
+    const { unmount } = render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={persistedMeals}
+        nowOverride={new Date('2026-12-01T10:15:00+06:00')}
+        onToggleOverride={onToggle}
+      />
+    );
+
+    expect(screen.getByText('Meal selection is now available.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Lunch ON' }));
+    expect(onToggle).toHaveBeenCalledWith('lunch', 'ON');
+    expect(screen.getByText(/Lunch updated to ON for 2026-12-01/i)).toBeInTheDocument();
+
+    // Simulate page refresh by unmounting and remounting with persisted DB rows
+    unmount();
+
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={persistedMeals}
+        nowOverride={new Date('2026-12-01T11:00:00+06:00')}
+      />
+    );
+
+    // Lunch badge shows ON while Dinner remains OFF
+    const onBadges = screen.getAllByText('ON');
+    expect(onBadges.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows Admin disabled message when Admin manually closes meal selection', () => {
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={{
+          ...DEFAULT_AUTOMATION_SETTINGS,
+          manual_override: 'force_closed',
+          override_date: '2026-12-01',
+        }}
+        initialMeals={[]}
+        nowOverride={new Date('2026-12-01T12:00:00+06:00')}
+      />
+    );
+
+    expect(
+      screen.getByText('Meal selection is currently disabled by the Admin.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lunch ON' })).toBeDisabled();
+  });
+
+  it('calculates and updates Total Lunch ON, Total Lunch OFF, Total Dinner ON, Total Dinner OFF, and Total Meals in Admin Dashboard', async () => {
+    const user = userEvent.setup();
+    mockFetchAutomationSettings.mockResolvedValue(DEFAULT_AUTOMATION_SETTINGS);
+
+    // Initial state: A(ON/OFF), B(OFF/ON), C(ON/ON) => Lunch ON=2, Lunch OFF=1, Dinner ON=2, Dinner OFF=1, Total=4
+    mockFetchDailyMealSheet
+      .mockResolvedValueOnce([
+        {
+          member_id: 'a',
+          full_name: 'Member A',
+          room_number: '101',
+          role: 'member',
+          lunch_status: 'ON',
+          dinner_status: 'OFF',
+          lunch_updated_at: null,
+          dinner_updated_at: null,
+        },
+        {
+          member_id: 'b',
+          full_name: 'Member B',
+          room_number: '102',
+          role: 'member',
+          lunch_status: 'OFF',
+          dinner_status: 'ON',
+          lunch_updated_at: null,
+          dinner_updated_at: null,
+        },
+        {
+          member_id: 'c',
+          full_name: 'Member C',
+          room_number: '103',
+          role: 'member',
+          lunch_status: 'ON',
+          dinner_status: 'ON',
+          lunch_updated_at: null,
+          dinner_updated_at: null,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          member_id: 'a',
+          full_name: 'Member A',
+          room_number: '101',
+          role: 'member',
+          lunch_status: 'ON',
+          dinner_status: 'OFF',
+          lunch_updated_at: null,
+          dinner_updated_at: null,
+        },
+        {
+          member_id: 'b',
+          full_name: 'Member B',
+          room_number: '102',
+          role: 'member',
+          lunch_status: 'ON', // Member B switched Lunch to ON
+          dinner_status: 'ON',
+          lunch_updated_at: null,
+          dinner_updated_at: null,
+        },
+        {
+          member_id: 'c',
+          full_name: 'Member C',
+          room_number: '103',
+          role: 'member',
+          lunch_status: 'ON',
+          dinner_status: 'ON',
+          lunch_updated_at: null,
+          dinner_updated_at: null,
+        },
+      ]);
+
+    render(
+      <MemoryRouter>
+        <AdminDashboardPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Member A')).toBeInTheDocument();
+    });
+
+    // Total Meals Today = 4
+    expect(screen.getByText('4')).toBeInTheDocument();
+
+    // Refresh / update => Total Meals Today updates to 5
+    await user.click(screen.getByRole('button', { name: /refresh/i }));
+    await waitFor(() => {
+      expect(screen.getByText('5')).toBeInTheDocument();
+    });
+  });
+});

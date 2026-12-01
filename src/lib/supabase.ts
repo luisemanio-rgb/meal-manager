@@ -1,0 +1,35 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl &&
+    supabaseAnonKey &&
+    !supabaseUrl.includes('YOUR-PROJECT-REF') &&
+    !supabaseAnonKey.includes('YOUR-PUBLIC-ANON-KEY')
+);
+
+let clientInstance: SupabaseClient | null = null;
+
+if (isSupabaseConfigured && supabaseUrl && supabaseAnonKey) {
+  clientInstance = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'pkce',
+    },
+  });
+}
+
+export function getSupabaseClient(): SupabaseClient {
+  if (!clientInstance) {
+    throw new Error(
+      'Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
+    );
+  }
+  return clientInstance;
+}
+
+export const supabase = clientInstance;

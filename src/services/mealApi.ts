@@ -1,0 +1,310 @@
+import { getSupabaseClient } from '@/lib/supabase';
+import { getMonthDateRange } from '@/lib/utils';
+import type {
+  DailyMealSheetRow,
+  DepositRecord,
+  ExpenseCategory,
+  ExpenseRecord,
+  MealAutomationSettings,
+  MealChangeLog,
+  MealRecord,
+  MealSession,
+  MealStatus,
+  MonthlySettlementRow,
+  MyFinancialSummary,
+  PaymentMethod,
+  Profile,
+  UserRole,
+} from '@/types/database';
+
+export async function fetchAutomationSettings(): Promise<MealAutomationSettings> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('meal_automation_settings')
+    .select('*')
+    .eq('id', 1)
+    .single();
+  if (error) throw new Error(error.message);
+  return data as MealAutomationSettings;
+}
+
+export async function updateAutomationSettings(
+  updates: Partial<
+    Pick<
+      MealAutomationSettings,
+      'automation_enabled' | 'reset_time' | 'activation_time' | 'timezone' | 'manual_override' | 'override_date'
+    >
+  >,
+  updatedBy: string
+): Promise<MealAutomationSettings> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('meal_automation_settings')
+    .update({ ...updates, updated_by: updatedBy })
+    .eq('id', 1)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as MealAutomationSettings;
+}
+
+export async function fetchMyMealsForMonth(memberId: string, monthKey: string): Promise<MealRecord[]> {
+  const supabase = getSupabaseClient();
+  const { start, end } = getMonthDateRange(monthKey);
+  const { data, error } = await supabase
+    .from('meals')
+    .select('*')
+    .eq('member_id', memberId)
+    .gte('meal_date', start)
+    .lte('meal_date', end)
+    .order('meal_date', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MealRecord[];
+}
+
+export async function fetchMyMealLogs(memberId: string, limit = 25): Promise<MealChangeLog[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('meal_change_logs')
+    .select('*')
+    .eq('member_id', memberId)
+    .order('changed_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MealChangeLog[];
+}
+
+export async function setMyMeal(session: MealSession, status: MealStatus) {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('set_my_meal', {
+    p_session: session,
+    p_status: status,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function fetchDailyMealSheet(date?: string): Promise<DailyMealSheetRow[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_daily_meal_sheet', {
+    p_date: date ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as DailyMealSheetRow[];
+}
+
+export async function adminSetMemberMeal(params: {
+  memberId: string;
+  mealDate: string;
+  session: MealSession;
+  status: MealStatus;
+  note?: string;
+}) {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('admin_set_member_meal', {
+    p_member_id: params.memberId,
+    p_meal_date: params.mealDate,
+    p_session: params.session,
+    p_status: params.status,
+    p_note: params.note ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function adminBulkSetTodayMeals(params: {
+  session: MealSession;
+  status: MealStatus;
+  note?: string;
+}): Promise<number> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('admin_bulk_set_today_meals', {
+    p_session: params.session,
+    p_status: params.status,
+    p_note: params.note ?? 'Admin bulk override',
+  });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}
+
+export async function fetchAllProfiles(): Promise<Profile[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .order('full_name', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Profile[];
+}
+
+export async function adminUpdateMemberAccess(params: {
+  memberId: string;
+  role: UserRole;
+  isActive: boolean;
+}): Promise<Profile> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('admin_update_member_access', {
+    p_member_id: params.memberId,
+    p_role: params.role,
+    p_is_active: params.isActive,
+  });
+  if (error) throw new Error(error.message);
+  return data as Profile;
+}
+
+export async function fetchMealsForMonthAllMembers(monthKey: string): Promise<MealRecord[]> {
+  const supabase = getSupabaseClient();
+  const { start, end } = getMonthDateRange(monthKey);
+  const { data, error } = await supabase
+    .from('meals')
+    .select('*')
+    .gte('meal_date', start)
+    .lte('meal_date', end);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MealRecord[];
+}
+
+export async function fetchRecentMealChangeLogs(limit = 40): Promise<MealChangeLog[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('meal_change_logs')
+    .select('*')
+    .order('changed_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MealChangeLog[];
+}
+
+export async function fetchMyFinancialSummary(monthKey: string): Promise<MyFinancialSummary> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_my_financial_summary', {
+    p_month: monthKey,
+  });
+  if (error) throw new Error(error.message);
+  const row = Array.isArray(data) ? data[0] : data;
+  return row as MyFinancialSummary;
+}
+
+export async function fetchMonthlyFinancialSheet(
+  monthKey: string
+): Promise<MonthlySettlementRow[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_monthly_financial_sheet', {
+    p_month: monthKey,
+  });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MonthlySettlementRow[];
+}
+
+export async function fetchDepositsForMonth(monthKey: string, memberId?: string): Promise<DepositRecord[]> {
+  const supabase = getSupabaseClient();
+  const { start, end } = getMonthDateRange(monthKey);
+  let query = supabase
+    .from('deposits')
+    .select('*')
+    .gte('deposit_date', start)
+    .lte('deposit_date', end)
+    .order('deposit_date', { ascending: false });
+  if (memberId) {
+    query = query.eq('member_id', memberId);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as DepositRecord[];
+}
+
+export async function createDeposit(params: {
+  memberId: string;
+  depositDate: string;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  note?: string;
+  recordedBy: string;
+}): Promise<DepositRecord> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('deposits')
+    .insert({
+      member_id: params.memberId,
+      deposit_date: params.depositDate,
+      amount: params.amount,
+      payment_method: params.paymentMethod,
+      note: params.note?.trim() || null,
+      recorded_by: params.recordedBy,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as DepositRecord;
+}
+
+export async function deleteDeposit(id: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.from('deposits').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchExpensesForMonth(monthKey: string): Promise<ExpenseRecord[]> {
+  const supabase = getSupabaseClient();
+  const { start, end } = getMonthDateRange(monthKey);
+  const { data, error } = await supabase
+    .from('expenses')
+    .select('*')
+    .gte('expense_date', start)
+    .lte('expense_date', end)
+    .order('expense_date', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ExpenseRecord[];
+}
+
+export async function createExpense(params: {
+  expenseDate: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  shopperName?: string;
+  note?: string;
+  recordedBy: string;
+}): Promise<ExpenseRecord> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('expenses')
+    .insert({
+      expense_date: params.expenseDate,
+      title: params.title.trim(),
+      category: params.category,
+      amount: params.amount,
+      shopper_name: params.shopperName?.trim() || null,
+      note: params.note?.trim() || null,
+      recorded_by: params.recordedBy,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as ExpenseRecord;
+}
+
+export async function deleteExpense(id: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.from('expenses').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateOwnProfile(
+  userId: string,
+  updates: { full_name: string; phone?: string; room_number?: string }
+): Promise<Profile> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({
+      full_name: updates.full_name.trim(),
+      phone: updates.phone?.trim() || null,
+      room_number: updates.room_number?.trim() || null,
+    })
+    .eq('id', userId)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as Profile;
+}
