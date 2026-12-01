@@ -74,6 +74,7 @@ export const MemberHistoryPage: React.FC = () => {
   const [payError, setPayError] = useState<string | null>(null);
   const [paySuccess, setPaySuccess] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [recordFilter, setRecordFilter] = useState<'eaten' | 'skipped' | 'all'>('eaten');
 
   const loadAll = useCallback(async () => {
     if (!profile) return;
@@ -156,6 +157,16 @@ export const MemberHistoryPage: React.FC = () => {
       daySummary: { daysEaten, daysMissed },
     };
   }, [meals, monthKey, dhakaNow.localDate, profile?.meal_mode]);
+
+  const filteredDailyRecords = useMemo(() => {
+    if (recordFilter === 'eaten') {
+      return consumedDailyRecords.filter((row) => row.count > 0);
+    }
+    if (recordFilter === 'skipped') {
+      return consumedDailyRecords.filter((row) => row.count === 0);
+    }
+    return consumedDailyRecords;
+  }, [consumedDailyRecords, recordFilter]);
 
   const totalDeposited = useMemo(
     () => deposits.reduce((sum, d) => sum + Number(d.amount), 0),
@@ -686,13 +697,43 @@ export const MemberHistoryPage: React.FC = () => {
               </div>
 
               {consumedDailyRecords.length > 0 && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
-                    Ate: {daySummary.daysEaten} day(s)
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 font-semibold text-rose-700">
-                    Skipped / OFF: {daySummary.daysMissed} day(s)
-                  </span>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Daily meal record filter">
+                  <button
+                    type="button"
+                    onClick={() => setRecordFilter('eaten')}
+                    aria-pressed={recordFilter === 'eaten'}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold transition-all ${
+                      recordFilter === 'eaten'
+                        ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    }`}
+                  >
+                    Success ({daySummary.daysEaten})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecordFilter('skipped')}
+                    aria-pressed={recordFilter === 'skipped'}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold transition-all ${
+                      recordFilter === 'skipped'
+                        ? 'border-rose-600 bg-rose-600 text-white shadow-xs'
+                        : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                    }`}
+                  >
+                    Skipped / OFF ({daySummary.daysMissed})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecordFilter('all')}
+                    aria-pressed={recordFilter === 'all'}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold transition-all ${
+                      recordFilter === 'all'
+                        ? 'border-slate-800 bg-slate-800 text-white shadow-xs'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    All ({consumedDailyRecords.length})
+                  </button>
                 </div>
               )}
             </CardHeader>
@@ -700,6 +741,12 @@ export const MemberHistoryPage: React.FC = () => {
               {consumedDailyRecords.length === 0 ? (
                 <p className="py-6 text-center text-sm text-slate-500">
                   No past or today&apos;s meal dates yet for {monthKey}.
+                </p>
+              ) : filteredDailyRecords.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-500">
+                  {recordFilter === 'eaten'
+                    ? `No eaten meal days recorded up to today in ${monthKey}.`
+                    : `No skipped / OFF meal days recorded up to today in ${monthKey}.`}
                 </p>
               ) : (
                 <div className="max-h-96 overflow-y-auto overflow-x-auto">
@@ -714,7 +761,7 @@ export const MemberHistoryPage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {consumedDailyRecords.map((row) => (
+                      {filteredDailyRecords.map((row) => (
                         <tr key={row.date} className="hover:bg-slate-50/70">
                           <td className="py-2.5 pr-3 font-medium text-slate-900">
                             <span>{row.date}</span>
