@@ -41,7 +41,7 @@ jobs:
 
       - name: Build static bundle for GitHub Pages
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ startsWith(secrets.VITE_SUPABASE_URL, 'https://') && secrets.VITE_SUPABASE_URL || 'https://vlmwpdpbosjudmrdmdar.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           if [ "${{ github.event.repository.name }}" = "${{ github.repository_owner }}.github.io" ]; then
