@@ -37,10 +37,16 @@ vi.mock('@/services/mealApi', () => ({
       },
     ]),
   fetchFloorRunningMembers: (...args: unknown[]) => mockFetchFloorRunningMembers(...args),
+  fetchMessManagerContact: vi.fn().mockResolvedValue({
+    full_name: 'Abdullah Manager',
+    phone: '01712345678',
+    room_number: '4th Floor, Room 402',
+    avatar_url: null,
+  }),
 }));
 
 describe('Public Meal Overview Page (No Login Required)', () => {
-  it('displays floor-wise today running meals and tomorrow forecast', async () => {
+  it('displays floor-wise today running meals, tomorrow forecast, and Mess Manager contact card', async () => {
     render(
       <MemoryRouter>
         <PublicMealOverviewPage />
@@ -54,6 +60,9 @@ describe('Public Meal Overview Page (No Login Required)', () => {
     expect(screen.getByText("Today's Running Meals")).toBeInTheDocument();
     expect(screen.getAllByText('7').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('link', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.getByText('Abdullah Manager')).toBeInTheDocument();
+    expect(screen.getByText('01712345678')).toBeInTheDocument();
+    expect(screen.getByText('4th Floor, Room 402')).toBeInTheDocument();
   });
 
   it('opens floor member names popup when clicking Lunch count on a floor row', async () => {

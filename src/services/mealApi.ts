@@ -15,6 +15,7 @@ import type {
   MealSession,
   MealStatus,
   MemberMealSchedule,
+  MessManagerContact,
   MessPaymentSettings,
   MonthlySettlementRow,
   MyFinancialSummary,
@@ -443,6 +444,14 @@ export async function fetchFloorRunningMembers(
   });
   if (error) throw new Error(error.message);
   return (data ?? []) as FloorRunningMemberRow[];
+}
+
+export async function fetchMessManagerContact(): Promise<MessManagerContact | null> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_mess_manager_contact');
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as MessManagerContact[];
+  return rows[0] ?? null;
 }
 
 export async function fetchExpensesForMonth(monthKey: string): Promise<ExpenseRecord[]> {

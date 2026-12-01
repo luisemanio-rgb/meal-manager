@@ -133,6 +133,13 @@ export interface FloorRunningMemberRow {
   dinner_status: MealStatus;
 }
 
+export interface MessManagerContact {
+  full_name: string;
+  phone: string | null;
+  room_number: string | null;
+  avatar_url: string | null;
+}
+
 export interface ExpenseRecord {
   id: string;
   expense_date: string;

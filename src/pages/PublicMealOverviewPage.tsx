@@ -1,11 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, RefreshCw, Users } from 'lucide-react';
+import { ArrowLeft, Loader2, MapPin, Phone, RefreshCw, ShieldCheck, Users } from 'lucide-react';
 import { getDefaultRouteForRole, useAuth } from '@/contexts/AuthContext';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { fetchFloorRunningMembers, fetchTodayRunningSummary } from '@/services/mealApi';
-import type { FloorRunningMemberRow, FloorRunningSummaryRow } from '@/types/database';
+import {
+  fetchFloorRunningMembers,
+  fetchMessManagerContact,
+  fetchTodayRunningSummary,
+} from '@/services/mealApi';
+import type {
+  FloorRunningMemberRow,
+  FloorRunningSummaryRow,
+  MessManagerContact,
+} from '@/types/database';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +50,7 @@ export const PublicMealOverviewPage: React.FC = () => {
 
   const [todayRows, setTodayRows] = useState<FloorRunningSummaryRow[]>([]);
   const [tomorrowRows, setTomorrowRows] = useState<FloorRunningSummaryRow[]>([]);
+  const [manager, setManager] = useState<MessManagerContact | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -62,12 +71,16 @@ export const PublicMealOverviewPage: React.FC = () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [todayData, tomorrowData] = await Promise.all([
+      const [todayData, tomorrowData, managerContact] = await Promise.all([
         fetchTodayRunningSummary(dhakaNow.localDate),
         fetchTodayRunningSummary(tomorrowDate),
+        typeof fetchMessManagerContact === 'function'
+          ? fetchMessManagerContact().catch(() => null)
+          : Promise.resolve(null),
       ]);
       setTodayRows(todayData);
       setTomorrowRows(tomorrowData);
+      setManager(managerContact);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load running meal counts.');
     } finally {
@@ -230,6 +243,67 @@ export const PublicMealOverviewPage: React.FC = () => {
             </CardContent>
           </Card>
         </div>
+
+        {/* Mess Manager Detail Card (Main Menu / Home Page) */}
+        {manager && (
+          <Card className="rounded-2xl border-slate-200/90 border-l-4 border-l-blue-600 bg-white shadow-sm">
+            <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
+              <div className="flex items-center gap-3.5">
+                {manager.avatar_url ? (
+                  <img
+                    src={manager.avatar_url}
+                    alt={manager.full_name}
+                    className="h-14 w-14 shrink-0 rounded-full border-2 border-blue-100 object-cover shadow-sm"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-base font-bold text-white shadow-sm">
+                    {manager.full_name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-blue-700 ring-1 ring-blue-200/80">
+                      <ShieldCheck className="h-3 w-3" />
+                      Mess Manager
+                    </span>
+                  </div>
+                  <h2 className="mt-1 text-base font-bold text-slate-900">{manager.full_name}</h2>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                      Floor / Room:{' '}
+                      <strong className="text-slate-900">
+                        {manager.room_number || 'Not set'}
+                      </strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      Phone:{' '}
+                      {manager.phone ? (
+                        <a
+                          href={`tel:${manager.phone}`}
+                          className="font-semibold text-blue-700 hover:underline"
+                        >
+                          {manager.phone}
+                        </a>
+                      ) : (
+                        <strong className="text-slate-900">Not set</strong>
+                      )}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              {manager.phone && (
+                <Button size="sm" variant="outline" asChild className="rounded-xl border-blue-200 text-blue-700 hover:bg-blue-50">
+                  <a href={`tel:${manager.phone}`} className="gap-1.5">
+                    <Phone className="h-3.5 w-3.5" />
+                    Call Manager
+                  </a>
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Today Floor-Wise Breakdown */}
         <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">

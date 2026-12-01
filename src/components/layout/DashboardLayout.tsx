@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Phone,
   Settings,
   ShieldCheck,
   UserCheck,
@@ -14,10 +15,14 @@ import {
   UtensilsCrossed,
   X,
   History,
+  MapPin,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { LowBalanceWarningPopup } from '@/components/meals/LowBalanceWarningPopup';
 import { getZonedDateParts } from '@/lib/mealSchedule';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { fetchMessManagerContact } from '@/services/mealApi';
+import type { MessManagerContact } from '@/types/database';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -34,12 +39,26 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dhakaClock, setDhakaClock] = useState(() => getZonedDateParts(new Date(), 'Asia/Dhaka'));
+  const [manager, setManager] = useState<MessManagerContact | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setDhakaClock(getZonedDateParts(new Date(), 'Asia/Dhaka'));
     }, 30_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || typeof fetchMessManagerContact !== 'function') return;
+    let active = true;
+    fetchMessManagerContact()
+      .then((res) => {
+        if (active) setManager(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (!profile) return null;
@@ -157,31 +176,72 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
 
       <div className="mx-auto flex max-w-7xl flex-col lg:flex-row">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-slate-800 bg-slate-900 p-4 text-slate-300 lg:block lg:min-h-[calc(100vh-4rem)]">
-          <div className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Navigation
+        <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-slate-800 bg-slate-900 p-4 text-slate-300 lg:flex lg:min-h-[calc(100vh-4rem)]">
+          <div>
+            <div className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Navigation
+            </div>
+            <nav className="space-y-1.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = location.pathname === item.to;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={cn(
+                      'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all',
+                      active
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30'
+                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
           </div>
-          <nav className="space-y-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = location.pathname === item.to;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all',
-                    active
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30'
-                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+
+          {manager && (
+            <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-800/70 p-3.5">
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-blue-300">
+                Mess Manager
+              </p>
+              <div className="flex items-center gap-2.5">
+                {manager.avatar_url ? (
+                  <img
+                    src={manager.avatar_url}
+                    alt={manager.full_name}
+                    className="h-10 w-10 shrink-0 rounded-full border border-slate-600 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                    {manager.full_name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-white">{manager.full_name}</div>
+                  {manager.room_number && (
+                    <div className="flex items-center gap-1 truncate text-[11px] text-slate-400">
+                      <MapPin className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{manager.room_number}</span>
+                    </div>
                   )}
+                </div>
+              </div>
+              {manager.phone && (
+                <a
+                  href={`tel:${manager.phone}`}
+                  className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-blue-300 hover:bg-slate-900 hover:text-blue-200"
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{manager.phone}</span>
+                </a>
+              )}
+            </div>
+          )}
         </aside>
 
         {/* Mobile Drawer (Fixed below sticky top header so it works at any scroll position) */}
@@ -221,6 +281,41 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                   );
                 })}
               </nav>
+              {manager && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-800/80 p-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {manager.avatar_url ? (
+                      <img
+                        src={manager.avatar_url}
+                        alt={manager.full_name}
+                        className="h-10 w-10 shrink-0 rounded-full border border-slate-600 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                        {manager.full_name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">
+                        Mess Manager
+                      </p>
+                      <p className="truncate text-sm font-semibold text-white">{manager.full_name}</p>
+                      {manager.room_number && (
+                        <p className="truncate text-[11px] text-slate-400">{manager.room_number}</p>
+                      )}
+                    </div>
+                  </div>
+                  {manager.phone && (
+                    <a
+                      href={`tel:${manager.phone}`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      {manager.phone}
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </>
         )}
