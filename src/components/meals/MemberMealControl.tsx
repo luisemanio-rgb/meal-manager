@@ -508,10 +508,10 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">
-                  Today ({schedule.localDate}) — Permanently Locked
+                  Today&apos;s Meal Status ({schedule.localDate})
                 </p>
                 <p className="text-xs text-slate-500">
-                  Locked at 12:00 AM midnight · Lunch deducts at 2:00 PM · Dinner deducts at 8:00 PM
+                  Locked after 12:00 AM · Lunch deducts 2:00 PM · Dinner deducts 8:00 PM
                 </p>
               </div>
             </div>

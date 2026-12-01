@@ -96,7 +96,7 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     );
 
     expect(screen.getByText('Meal selection is now available.')).toBeInTheDocument();
-    expect(screen.getByText(/Today \(2026-12-01\) — Permanently Locked/i)).toBeInTheDocument();
+    expect(screen.getByText(/Today's Meal Status \(2026-12-01\)/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Lunch ON' }));
     expect(onToggle).toHaveBeenCalledWith('lunch', 'ON');
