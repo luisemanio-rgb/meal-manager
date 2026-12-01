@@ -52,14 +52,18 @@ export const AdminMealGridPage: React.FC = () => {
     });
   }, [monthKey]);
 
+  const todayStr = useMemo(
+    () => getZonedDateParts(new Date(), 'Asia/Dhaka').localDate,
+    []
+  );
+
   const lookup = useMemo(() => {
-    const map = new Map<string, { lunch: boolean; dinner: boolean }>();
+    const map = new Map<string, { lunch?: string; dinner?: string }>();
     for (const r of meals) {
-      if (r.status !== 'ON') continue;
       const key = `${r.member_id}|${r.meal_date}`;
-      const entry = map.get(key) ?? { lunch: false, dinner: false };
-      if (r.session === 'lunch') entry.lunch = true;
-      if (r.session === 'dinner') entry.dinner = true;
+      const entry = map.get(key) ?? {};
+      if (r.session === 'lunch') entry.lunch = r.status;
+      if (r.session === 'dinner') entry.dinner = r.status;
       map.set(key, entry);
     }
     return map;
@@ -128,8 +132,10 @@ export const AdminMealGridPage: React.FC = () => {
                         </td>
                         {daysInMonth.map((d) => {
                           const cell = lookup.get(`${member.id}|${d.dateStr}`);
-                          const l = cell?.lunch ?? false;
-                          const dn = cell?.dinner ?? false;
+                          const fallbackOn =
+                            d.dateStr >= todayStr && member.meal_mode === 'continuous';
+                          const l = cell?.lunch ? cell.lunch === 'ON' : fallbackOn;
+                          const dn = cell?.dinner ? cell.dinner === 'ON' : fallbackOn;
                           total += (l ? 1 : 0) + (dn ? 1 : 0);
                           const code = l && dn ? 'LD' : l ? 'L' : dn ? 'D' : '–';
                           return (

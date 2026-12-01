@@ -120,11 +120,12 @@ export const MemberHistoryPage: React.FC = () => {
     let lunch = 0;
     let dinner = 0;
     for (const row of groupedMeals) {
+      if (row.date > dhakaNow.localDate) continue;
       if (row.lunch === 'ON') lunch += 1;
       if (row.dinner === 'ON') dinner += 1;
     }
     return { lunch, dinner, total: lunch + dinner };
-  }, [groupedMeals]);
+  }, [groupedMeals, dhakaNow.localDate]);
 
   const totalDeposited = useMemo(
     () => deposits.reduce((sum, d) => sum + Number(d.amount), 0),
@@ -611,9 +612,17 @@ export const MemberHistoryPage: React.FC = () => {
                       {groupedMeals.map((row) => {
                         const count =
                           (row.lunch === 'ON' ? 1 : 0) + (row.dinner === 'ON' ? 1 : 0);
+                        const isUpcoming = row.date > dhakaNow.localDate;
                         return (
                           <tr key={row.date} className="hover:bg-slate-50/70">
-                            <td className="py-2.5 pr-3 font-medium text-slate-900">{row.date}</td>
+                            <td className="py-2.5 pr-3 font-medium text-slate-900">
+                              <span>{row.date}</span>
+                              {isUpcoming && (
+                                <span className="ml-1.5 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                                  Upcoming
+                                </span>
+                              )}
+                            </td>
                             <td className="py-2.5 pr-3">
                               <Badge variant={row.lunch === 'ON' ? 'success' : 'secondary'}>
                                 {row.lunch}
@@ -633,7 +642,7 @@ export const MemberHistoryPage: React.FC = () => {
                     </tbody>
                     <tfoot>
                       <tr className="border-t border-slate-200 bg-slate-50/80 font-semibold text-slate-900">
-                        <td className="px-2 py-2.5">Monthly Total</td>
+                        <td className="px-2 py-2.5">Consumed Total (Up to Today)</td>
                         <td className="py-2.5 text-xs text-slate-600">{mealCounts.lunch} Lunch</td>
                         <td className="py-2.5 text-xs text-slate-600">
                           {mealCounts.dinner} Dinner
