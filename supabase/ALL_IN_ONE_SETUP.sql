@@ -1,0 +1,1008 @@
+﻿-- ============================================================================
+-- Migration 001: Initial Schema for Mess Meal & Financial Manager
+-- Free-tier compatible (Supabase PostgreSQL + RLS + Realtime)
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- 1. User Profiles (linked to auth.users)
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name text NOT NULL CHECK (char_length(trim(full_name)) >= 2),
+  email text NOT NULL UNIQUE,
+  phone text,
+  room_number text,
+  role text NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'accountant', 'member')),
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 2. Meal Automation Settings (singleton row id = 1)
+CREATE TABLE IF NOT EXISTS public.meal_automation_settings (
+  id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  automation_enabled boolean NOT NULL DEFAULT true,
+  reset_time time NOT NULL DEFAULT '00:00:00',
+  activation_time time NOT NULL DEFAULT '10:00:00',
+  timezone text NOT NULL DEFAULT 'Asia/Dhaka',
+  manual_override text NOT NULL DEFAULT 'none' CHECK (manual_override IN ('none', 'force_open', 'force_closed')),
+  override_date date,
+  updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.meal_automation_settings (
+  id, automation_enabled, reset_time, activation_time, timezone, manual_override, override_date
+)
+VALUES (
+  1, true, '00:00:00', '10:00:00', 'Asia/Dhaka', 'none', NULL
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- 3. Daily Meals (one row per member, Bangladesh calendar date, and session)
+--    Absence of a row for today means OFF; yesterday's rows never carry over.
+CREATE TABLE IF NOT EXISTS public.meals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  member_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  meal_date date NOT NULL,
+  session text NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  status text NOT NULL CHECK (status IN ('ON', 'OFF')),
+  updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT meals_unique_member_date_session UNIQUE (member_id, meal_date, session)
+);
+
+CREATE INDEX IF NOT EXISTS idx_meals_date ON public.meals (meal_date);
+CREATE INDEX IF NOT EXISTS idx_meals_member_date ON public.meals (member_id, meal_date);
+
+-- 4. Meal Change Audit Logs
+CREATE TABLE IF NOT EXISTS public.meal_change_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  member_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  meal_date date NOT NULL,
+  session text NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  selected_status text NOT NULL CHECK (selected_status IN ('ON', 'OFF')),
+  changed_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  change_source text NOT NULL DEFAULT 'member' CHECK (change_source IN ('member', 'admin_override', 'system_reset')),
+  note text,
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_meal_change_logs_member_date ON public.meal_change_logs (member_id, meal_date DESC, changed_at DESC);
+
+-- 5. Member Deposits (à¦œà¦®à¦¾)
+CREATE TABLE IF NOT EXISTS public.deposits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  member_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  deposit_date date NOT NULL,
+  amount numeric(12, 2) NOT NULL CHECK (amount > 0),
+  payment_method text NOT NULL DEFAULT 'cash' CHECK (payment_method IN ('cash', 'bkash', 'nagad', 'bank', 'other')),
+  note text,
+  recorded_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_deposits_date ON public.deposits (deposit_date);
+CREATE INDEX IF NOT EXISTS idx_deposits_member_date ON public.deposits (member_id, deposit_date);
+
+-- 6. Mess Expenses (Bazar & Shared Utilities)
+CREATE TABLE IF NOT EXISTS public.expenses (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  expense_date date NOT NULL,
+  title text NOT NULL CHECK (char_length(trim(title)) >= 1),
+  category text NOT NULL DEFAULT 'bazar' CHECK (category IN ('bazar', 'utility', 'other')),
+  amount numeric(12, 2) NOT NULL CHECK (amount > 0),
+  shopper_name text,
+  note text,
+  recorded_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_expenses_date ON public.expenses (expense_date);
+CREATE INDEX IF NOT EXISTS idx_expenses_category ON public.expenses (category);
+
+-- Updated_at helper trigger
+CREATE OR REPLACE FUNCTION public.touch_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_profiles_touch ON public.profiles;
+CREATE TRIGGER trg_profiles_touch
+BEFORE UPDATE ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_settings_touch ON public.meal_automation_settings;
+CREATE TRIGGER trg_settings_touch
+BEFORE UPDATE ON public.meal_automation_settings
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_meals_touch ON public.meals;
+CREATE TRIGGER trg_meals_touch
+BEFORE UPDATE ON public.meals
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_deposits_touch ON public.deposits;
+CREATE TRIGGER trg_deposits_touch
+BEFORE UPDATE ON public.deposits
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_expenses_touch ON public.expenses;
+CREATE TRIGGER trg_expenses_touch
+BEFORE UPDATE ON public.expenses
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+-- Enable Supabase Realtime on key operational tables
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.meals;
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.meal_automation_settings;
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.deposits;
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.expenses;
+  END IF;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END;
+$$;
+
+-- ============================================================================
+-- Migration 002: Role Helpers, Auth Triggers & Strict Row Level Security (RLS)
+-- ============================================================================
+
+-- Helper functions executed with definer rights to check trusted DB role
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT role FROM public.profiles WHERE id = auth.uid() AND is_active = true;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE((SELECT role = 'admin' AND is_active = true FROM public.profiles WHERE id = auth.uid()), false);
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_accountant_or_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE((SELECT role IN ('admin', 'accountant') AND is_active = true FROM public.profiles WHERE id = auth.uid()), false);
+$$;
+
+-- Signup Trigger: ALWAYS assigns role = 'member'.
+-- Public registration can NEVER create an admin or accountant account.
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_name text;
+BEGIN
+  v_name := COALESCE(
+    NULLIF(trim(NEW.raw_user_meta_data ->> 'full_name'), ''),
+    split_part(COALESCE(NEW.email, 'Member'), '@', 1)
+  );
+
+  INSERT INTO public.profiles (id, full_name, email, phone, room_number, role, is_active)
+  VALUES (
+    NEW.id,
+    v_name,
+    lower(NEW.email),
+    NULLIF(trim(NEW.raw_user_meta_data ->> 'phone'), ''),
+    NULLIF(trim(NEW.raw_user_meta_data ->> 'room_number'), ''),
+    'member',
+    true
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+AFTER INSERT ON auth.users
+FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- Privilege Escalation Guard:
+-- Prevents any non-admin authenticated user from modifying their own role or is_active flag.
+CREATE OR REPLACE FUNCTION public.protect_profile_privileged_columns()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  -- Allow privileged DB sessions (e.g., Supabase SQL Editor / migrations) when auth.uid() is NULL
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF (NEW.role IS DISTINCT FROM OLD.role OR NEW.is_active IS DISTINCT FROM OLD.is_active) THEN
+    IF NOT public.is_admin() THEN
+      RAISE EXCEPTION 'Permission denied: only an authorized Admin can change roles or account status.';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_profile_privileged_columns ON public.profiles;
+CREATE TRIGGER trg_protect_profile_privileged_columns
+BEFORE UPDATE ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION public.protect_profile_privileged_columns();
+
+-- Enable RLS on ALL tables
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.meal_automation_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.meals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.meal_change_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.deposits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
+
+-- Force RLS even for table owners where applicable (Supabase service_role bypasses RLS by design)
+ALTER TABLE public.profiles FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.meal_automation_settings FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.meals FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.meal_change_logs FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.deposits FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.expenses FORCE ROW LEVEL SECURITY;
+
+-- ----------------------------------------------------------------------------
+-- RLS Policies: profiles
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS profiles_select_own_or_staff ON public.profiles;
+CREATE POLICY profiles_select_own_or_staff
+  ON public.profiles FOR SELECT
+  TO authenticated
+  USING (id = auth.uid() OR public.is_accountant_or_admin());
+
+DROP POLICY IF EXISTS profiles_update_own_safe ON public.profiles;
+CREATE POLICY profiles_update_own_safe
+  ON public.profiles FOR UPDATE
+  TO authenticated
+  USING (id = auth.uid() OR public.is_admin())
+  WITH CHECK (id = auth.uid() OR public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- RLS Policies: meal_automation_settings
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS settings_select_authenticated ON public.meal_automation_settings;
+CREATE POLICY settings_select_authenticated
+  ON public.meal_automation_settings FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS settings_update_admin_only ON public.meal_automation_settings;
+CREATE POLICY settings_update_admin_only
+  ON public.meal_automation_settings FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- RLS Policies: meal_change_logs
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS logs_select_own_or_admin ON public.meal_change_logs;
+CREATE POLICY logs_select_own_or_admin
+  ON public.meal_change_logs FOR SELECT
+  TO authenticated
+  USING (member_id = auth.uid() OR public.is_admin());
+
+-- Writes happen through SECURITY DEFINER RPCs; admins can insert if needed
+DROP POLICY IF EXISTS logs_insert_admin_only ON public.meal_change_logs;
+CREATE POLICY logs_insert_admin_only
+  ON public.meal_change_logs FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- RLS Policies: deposits
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS deposits_select_own_or_staff ON public.deposits;
+CREATE POLICY deposits_select_own_or_staff
+  ON public.deposits FOR SELECT
+  TO authenticated
+  USING (member_id = auth.uid() OR public.is_accountant_or_admin());
+
+DROP POLICY IF EXISTS deposits_write_staff_only ON public.deposits;
+CREATE POLICY deposits_write_staff_only
+  ON public.deposits FOR ALL
+  TO authenticated
+  USING (public.is_accountant_or_admin())
+  WITH CHECK (public.is_accountant_or_admin());
+
+-- ----------------------------------------------------------------------------
+-- RLS Policies: expenses
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS expenses_select_authenticated ON public.expenses;
+CREATE POLICY expenses_select_authenticated
+  ON public.expenses FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS expenses_write_staff_only ON public.expenses;
+CREATE POLICY expenses_write_staff_only
+  ON public.expenses FOR ALL
+  TO authenticated
+  USING (public.is_accountant_or_admin())
+  WITH CHECK (public.is_accountant_or_admin());
+
+-- ============================================================================
+-- Migration 003: Bangladesh Timezone Meal Automation, Meals RLS & RPCs
+-- ============================================================================
+
+-- Evaluate current meal schedule using configured timezone (default Asia/Dhaka, UTC+06:00)
+-- Accepts p_now for deterministic SQL testing; defaults to real server time now().
+CREATE OR REPLACE FUNCTION public.evaluate_meal_schedule(p_now timestamptz DEFAULT now())
+RETURNS TABLE (
+  local_date date,
+  local_time time,
+  timezone text,
+  automation_enabled boolean,
+  reset_time time,
+  activation_time time,
+  manual_override text,
+  override_active boolean,
+  is_open boolean,
+  reason text,
+  status_message text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_cfg public.meal_automation_settings%ROWTYPE;
+  v_local_ts timestamp;
+  v_date date;
+  v_time time;
+  v_override_active boolean := false;
+  v_is_open boolean := false;
+  v_reason text := 'before_activation';
+  v_msg text := '';
+BEGIN
+  SELECT * INTO v_cfg FROM public.meal_automation_settings WHERE id = 1;
+
+  IF NOT FOUND THEN
+    v_cfg.automation_enabled := true;
+    v_cfg.reset_time := '00:00:00';
+    v_cfg.activation_time := '10:00:00';
+    v_cfg.timezone := 'Asia/Dhaka';
+    v_cfg.manual_override := 'none';
+    v_cfg.override_date := NULL;
+  END IF;
+
+  v_local_ts := p_now AT TIME ZONE v_cfg.timezone;
+  v_date := v_local_ts::date;
+  v_time := v_local_ts::time;
+
+  v_override_active := (
+    v_cfg.manual_override <> 'none'
+    AND (v_cfg.override_date IS NULL OR v_cfg.override_date = v_date)
+  );
+
+  IF v_override_active THEN
+    IF v_cfg.manual_override = 'force_closed' THEN
+      v_is_open := false;
+      v_reason := 'admin_disabled';
+      v_msg := 'Meal selection is currently disabled by the Admin.';
+    ELSE
+      v_is_open := true;
+      v_reason := 'admin_opened';
+      v_msg := 'Meal selection is now available.';
+    END IF;
+  ELSIF NOT v_cfg.automation_enabled THEN
+    -- Automatic scheduling restrictions disabled; members can select unless Admin closes
+    v_is_open := true;
+    v_reason := 'automation_disabled';
+    v_msg := 'Meal selection is now available.';
+  ELSE
+    -- Automatic scheduling ON
+    IF v_cfg.reset_time <= v_cfg.activation_time THEN
+      IF v_time < v_cfg.reset_time THEN
+        v_is_open := false;
+        v_reason := 'before_reset';
+        v_msg := 'Previous day''s meal selection is closed.';
+      ELSIF v_time < v_cfg.activation_time THEN
+        v_is_open := false;
+        v_reason := 'before_activation';
+        v_msg := 'Meal selection will open at ' || to_char(v_cfg.activation_time, 'FMHH12:MI AM') || '.';
+      ELSE
+        v_is_open := true;
+        v_reason := 'open';
+        v_msg := 'Meal selection is now available.';
+      END IF;
+    ELSE
+      -- Wrap-around schedule (e.g. reset 23:00, open 08:00)
+      IF v_time >= v_cfg.reset_time OR v_time < v_cfg.activation_time THEN
+        v_is_open := false;
+        v_reason := 'before_activation';
+        v_msg := 'Meal selection will open at ' || to_char(v_cfg.activation_time, 'FMHH12:MI AM') || '.';
+      ELSE
+        v_is_open := true;
+        v_reason := 'open';
+        v_msg := 'Meal selection is now available.';
+      END IF;
+    END IF;
+  END IF;
+
+  RETURN QUERY SELECT
+    v_date,
+    v_time,
+    v_cfg.timezone,
+    v_cfg.automation_enabled,
+    v_cfg.reset_time,
+    v_cfg.activation_time,
+    v_cfg.manual_override,
+    v_override_active,
+    v_is_open,
+    v_reason,
+    v_msg;
+END;
+$$;
+
+-- Helper returning today's calendar date in the configured Bangladesh timezone
+CREATE OR REPLACE FUNCTION public.current_meal_date()
+RETURNS date
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT local_date FROM public.evaluate_meal_schedule(now());
+$$;
+
+-- RLS Policies for meals (enforces schedule even on direct PostgREST access)
+DROP POLICY IF EXISTS meals_select_own_or_staff ON public.meals;
+CREATE POLICY meals_select_own_or_staff
+  ON public.meals FOR SELECT
+  TO authenticated
+  USING (member_id = auth.uid() OR public.is_accountant_or_admin());
+
+DROP POLICY IF EXISTS meals_insert_member_or_admin ON public.meals;
+CREATE POLICY meals_insert_member_or_admin
+  ON public.meals FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    public.is_admin()
+    OR (
+      member_id = auth.uid()
+      AND meal_date = public.current_meal_date()
+      AND (SELECT is_open FROM public.evaluate_meal_schedule(now())) = true
+    )
+  );
+
+DROP POLICY IF EXISTS meals_update_member_or_admin ON public.meals;
+CREATE POLICY meals_update_member_or_admin
+  ON public.meals FOR UPDATE
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (
+      member_id = auth.uid()
+      AND meal_date = public.current_meal_date()
+      AND (SELECT is_open FROM public.evaluate_meal_schedule(now())) = true
+    )
+  )
+  WITH CHECK (
+    public.is_admin()
+    OR (
+      member_id = auth.uid()
+      AND meal_date = public.current_meal_date()
+      AND (SELECT is_open FROM public.evaluate_meal_schedule(now())) = true
+    )
+  );
+
+DROP POLICY IF EXISTS meals_delete_admin_only ON public.meals;
+CREATE POLICY meals_delete_admin_only
+  ON public.meals FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+
+-- Member RPC: Set today's Lunch or Dinner status with full server-side validation & audit log
+CREATE OR REPLACE FUNCTION public.set_my_meal(
+  p_session text,
+  p_status text
+)
+RETURNS TABLE (
+  meal_date date,
+  session text,
+  status text,
+  updated_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_sched record;
+  v_active boolean;
+  v_row public.meals%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  SELECT is_active INTO v_active FROM public.profiles WHERE id = v_uid;
+  IF NOT COALESCE(v_active, false) THEN
+    RAISE EXCEPTION 'Your account is inactive. Contact the Admin.';
+  END IF;
+
+  IF p_session NOT IN ('lunch', 'dinner') THEN
+    RAISE EXCEPTION 'Invalid session. Must be lunch or dinner.';
+  END IF;
+
+  IF p_status NOT IN ('ON', 'OFF') THEN
+    RAISE EXCEPTION 'Invalid status. Must be ON or OFF.';
+  END IF;
+
+  SELECT * INTO v_sched FROM public.evaluate_meal_schedule(now());
+
+  IF NOT v_sched.is_open THEN
+    RAISE EXCEPTION '%', v_sched.status_message;
+  END IF;
+
+  INSERT INTO public.meals (member_id, meal_date, session, status, updated_by)
+  VALUES (v_uid, v_sched.local_date, p_session, p_status, v_uid)
+  ON CONFLICT (member_id, meal_date, session)
+  DO UPDATE SET
+    status = EXCLUDED.status,
+    updated_by = v_uid,
+    updated_at = now()
+  RETURNING * INTO v_row;
+
+  INSERT INTO public.meal_change_logs (
+    member_id, meal_date, session, selected_status, changed_by, change_source
+  )
+  VALUES (
+    v_uid, v_sched.local_date, p_session, p_status, v_uid, 'member'
+  );
+
+  RETURN QUERY SELECT v_row.meal_date, v_row.session, v_row.status, v_row.updated_at;
+END;
+$$;
+
+-- Admin RPC: Correct or override any member's meal for any date
+CREATE OR REPLACE FUNCTION public.admin_set_member_meal(
+  p_member_id uuid,
+  p_meal_date date,
+  p_session text,
+  p_status text,
+  p_note text DEFAULT NULL
+)
+RETURNS TABLE (
+  member_id uuid,
+  meal_date date,
+  session text,
+  status text,
+  updated_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_row public.meals%ROWTYPE;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Permission denied: Admin access required.';
+  END IF;
+
+  IF p_session NOT IN ('lunch', 'dinner') THEN
+    RAISE EXCEPTION 'Invalid session.';
+  END IF;
+
+  IF p_status NOT IN ('ON', 'OFF') THEN
+    RAISE EXCEPTION 'Invalid status.';
+  END IF;
+
+  INSERT INTO public.meals (member_id, meal_date, session, status, updated_by)
+  VALUES (p_member_id, p_meal_date, p_session, p_status, auth.uid())
+  ON CONFLICT (member_id, meal_date, session)
+  DO UPDATE SET
+    status = EXCLUDED.status,
+    updated_by = auth.uid(),
+    updated_at = now()
+  RETURNING * INTO v_row;
+
+  INSERT INTO public.meal_change_logs (
+    member_id, meal_date, session, selected_status, changed_by, change_source, note
+  )
+  VALUES (
+    p_member_id, p_meal_date, p_session, p_status, auth.uid(), 'admin_override', p_note
+  );
+
+  RETURN QUERY SELECT v_row.member_id, v_row.meal_date, v_row.session, v_row.status, v_row.updated_at;
+END;
+$$;
+
+-- Admin RPC: Bulk set today's meal status for all active members
+CREATE OR REPLACE FUNCTION public.admin_bulk_set_today_meals(
+  p_session text,
+  p_status text,
+  p_note text DEFAULT 'Admin bulk meal update'
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_today date;
+  v_count integer := 0;
+  v_member record;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Permission denied: Admin access required.';
+  END IF;
+
+  IF p_session NOT IN ('lunch', 'dinner') OR p_status NOT IN ('ON', 'OFF') THEN
+    RAISE EXCEPTION 'Invalid session or status.';
+  END IF;
+
+  v_today := public.current_meal_date();
+
+  FOR v_member IN SELECT id FROM public.profiles WHERE is_active = true LOOP
+    INSERT INTO public.meals (member_id, meal_date, session, status, updated_by)
+    VALUES (v_member.id, v_today, p_session, p_status, auth.uid())
+    ON CONFLICT (member_id, meal_date, session)
+    DO UPDATE SET
+      status = EXCLUDED.status,
+      updated_by = auth.uid(),
+      updated_at = now();
+
+    INSERT INTO public.meal_change_logs (
+      member_id, meal_date, session, selected_status, changed_by, change_source, note
+    )
+    VALUES (
+      v_member.id, v_today, p_session, p_status, auth.uid(), 'admin_override', p_note
+    );
+
+    v_count := v_count + 1;
+  END LOOP;
+
+  RETURN v_count;
+END;
+$$;
+
+-- Admin / Accountant RPC: Get daily meal attendance sheet (defaults all unset members to OFF)
+CREATE OR REPLACE FUNCTION public.get_daily_meal_sheet(p_date date DEFAULT NULL)
+RETURNS TABLE (
+  member_id uuid,
+  full_name text,
+  room_number text,
+  role text,
+  lunch_status text,
+  dinner_status text,
+  lunch_updated_at timestamptz,
+  dinner_updated_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_target_date date;
+BEGIN
+  IF NOT public.is_accountant_or_admin() THEN
+    RAISE EXCEPTION 'Permission denied: Admin or Accountant access required.';
+  END IF;
+
+  v_target_date := COALESCE(p_date, public.current_meal_date());
+
+  RETURN QUERY
+  SELECT
+    p.id AS member_id,
+    p.full_name,
+    p.room_number,
+    p.role,
+    COALESCE(l.status, 'OFF') AS lunch_status,
+    COALESCE(d.status, 'OFF') AS dinner_status,
+    l.updated_at AS lunch_updated_at,
+    d.updated_at AS dinner_updated_at
+  FROM public.profiles p
+  LEFT JOIN public.meals l
+    ON l.member_id = p.id AND l.meal_date = v_target_date AND l.session = 'lunch'
+  LEFT JOIN public.meals d
+    ON d.member_id = p.id AND d.meal_date = v_target_date AND d.session = 'dinner'
+  WHERE p.is_active = true
+  ORDER BY p.full_name ASC;
+END;
+$$;
+
+-- Member RPC: Get own monthly financial summary (preserves privacy of other members)
+CREATE OR REPLACE FUNCTION public.get_my_financial_summary(p_month text)
+RETURNS TABLE (
+  month_key text,
+  total_mess_meals bigint,
+  total_bazar numeric,
+  total_utility numeric,
+  active_members bigint,
+  meal_rate numeric,
+  shared_per_member numeric,
+  my_meals bigint,
+  my_meal_cost numeric,
+  my_shared_cost numeric,
+  my_total_expense numeric,
+  my_total_deposit numeric,
+  my_due numeric,
+  my_receivable numeric
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_start date;
+  v_end date;
+  v_total_meals bigint;
+  v_total_bazar numeric;
+  v_total_utility numeric;
+  v_active_members bigint;
+  v_meal_rate numeric;
+  v_shared_per_member numeric;
+  v_my_meals bigint;
+  v_my_deposit numeric;
+  v_my_meal_cost numeric;
+  v_my_total_expense numeric;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  v_start := to_date(p_month || '-01', 'YYYY-MM-DD');
+  v_end := (v_start + interval '1 month' - interval '1 day')::date;
+
+  SELECT COUNT(*) INTO v_total_meals
+  FROM public.meals
+  WHERE meal_date BETWEEN v_start AND v_end AND status = 'ON';
+
+  SELECT COALESCE(SUM(amount), 0) INTO v_total_bazar
+  FROM public.expenses
+  WHERE expense_date BETWEEN v_start AND v_end AND category = 'bazar';
+
+  SELECT COALESCE(SUM(amount), 0) INTO v_total_utility
+  FROM public.expenses
+  WHERE expense_date BETWEEN v_start AND v_end AND category IN ('utility', 'other');
+
+  SELECT COUNT(*) INTO v_active_members
+  FROM public.profiles WHERE is_active = true;
+
+  v_meal_rate := CASE WHEN v_total_meals > 0 THEN round(v_total_bazar / v_total_meals, 2) ELSE 0 END;
+  v_shared_per_member := CASE WHEN v_active_members > 0 THEN round(v_total_utility / v_active_members, 2) ELSE 0 END;
+
+  SELECT COUNT(*) INTO v_my_meals
+  FROM public.meals
+  WHERE member_id = v_uid AND meal_date BETWEEN v_start AND v_end AND status = 'ON';
+
+  SELECT COALESCE(SUM(amount), 0) INTO v_my_deposit
+  FROM public.deposits
+  WHERE member_id = v_uid AND deposit_date BETWEEN v_start AND v_end;
+
+  v_my_meal_cost := round(v_my_meals * v_meal_rate, 2);
+  v_my_total_expense := round(v_my_meal_cost + v_shared_per_member, 2);
+
+  RETURN QUERY SELECT
+    p_month,
+    v_total_meals,
+    v_total_bazar,
+    v_total_utility,
+    v_active_members,
+    v_meal_rate,
+    v_shared_per_member,
+    v_my_meals,
+    v_my_meal_cost,
+    v_shared_per_member,
+    v_my_total_expense,
+    v_my_deposit,
+    GREATEST(0, round(v_my_total_expense - v_my_deposit, 2)),
+    GREATEST(0, round(v_my_deposit - v_my_total_expense, 2));
+END;
+$$;
+
+-- Admin / Accountant RPC: Full monthly financial settlement sheet across all members
+CREATE OR REPLACE FUNCTION public.get_monthly_financial_sheet(p_month text)
+RETURNS TABLE (
+  member_id uuid,
+  full_name text,
+  room_number text,
+  meals_count bigint,
+  meal_rate numeric,
+  meal_cost numeric,
+  shared_cost numeric,
+  total_expense numeric,
+  total_deposit numeric,
+  due_amount numeric,
+  receivable_amount numeric
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_start date;
+  v_end date;
+  v_total_meals bigint;
+  v_total_bazar numeric;
+  v_total_utility numeric;
+  v_active_members bigint;
+  v_meal_rate numeric;
+  v_shared_per_member numeric;
+BEGIN
+  IF NOT public.is_accountant_or_admin() THEN
+    RAISE EXCEPTION 'Permission denied: Admin or Accountant access required.';
+  END IF;
+
+  v_start := to_date(p_month || '-01', 'YYYY-MM-DD');
+  v_end := (v_start + interval '1 month' - interval '1 day')::date;
+
+  SELECT COUNT(*) INTO v_total_meals
+  FROM public.meals
+  WHERE meal_date BETWEEN v_start AND v_end AND status = 'ON';
+
+  SELECT COALESCE(SUM(amount), 0) INTO v_total_bazar
+  FROM public.expenses
+  WHERE expense_date BETWEEN v_start AND v_end AND category = 'bazar';
+
+  SELECT COALESCE(SUM(amount), 0) INTO v_total_utility
+  FROM public.expenses
+  WHERE expense_date BETWEEN v_start AND v_end AND category IN ('utility', 'other');
+
+  SELECT COUNT(*) INTO v_active_members
+  FROM public.profiles WHERE is_active = true;
+
+  v_meal_rate := CASE WHEN v_total_meals > 0 THEN round(v_total_bazar / v_total_meals, 2) ELSE 0 END;
+  v_shared_per_member := CASE WHEN v_active_members > 0 THEN round(v_total_utility / v_active_members, 2) ELSE 0 END;
+
+  RETURN QUERY
+  WITH member_meals AS (
+    SELECT m.member_id, COUNT(*)::bigint AS cnt
+    FROM public.meals m
+    WHERE m.meal_date BETWEEN v_start AND v_end AND m.status = 'ON'
+    GROUP BY m.member_id
+  ),
+  member_deposits AS (
+    SELECT d.member_id, COALESCE(SUM(d.amount), 0) AS total_dep
+    FROM public.deposits d
+    WHERE d.deposit_date BETWEEN v_start AND v_end
+    GROUP BY d.member_id
+  )
+  SELECT
+    p.id,
+    p.full_name,
+    p.room_number,
+    COALESCE(mm.cnt, 0) AS meals_count,
+    v_meal_rate AS meal_rate,
+    round(COALESCE(mm.cnt, 0) * v_meal_rate, 2) AS meal_cost,
+    v_shared_per_member AS shared_cost,
+    round(COALESCE(mm.cnt, 0) * v_meal_rate + v_shared_per_member, 2) AS total_expense,
+    COALESCE(md.total_dep, 0) AS total_deposit,
+    GREATEST(0, round((COALESCE(mm.cnt, 0) * v_meal_rate + v_shared_per_member) - COALESCE(md.total_dep, 0), 2)) AS due_amount,
+    GREATEST(0, round(COALESCE(md.total_dep, 0) - (COALESCE(mm.cnt, 0) * v_meal_rate + v_shared_per_member), 2)) AS receivable_amount
+  FROM public.profiles p
+  LEFT JOIN member_meals mm ON mm.member_id = p.id
+  LEFT JOIN member_deposits md ON md.member_id = p.id
+  WHERE p.is_active = true
+  ORDER BY p.full_name ASC;
+END;
+$$;
+
+-- ============================================================================
+-- Migration 004: Secure Initial Admin Bootstrap & Role Management
+-- ============================================================================
+
+-- One-time initial Admin promotion function.
+-- Can ONLY be executed from Supabase SQL Editor (postgres / service_role).
+-- Refuses to execute if an Admin already exists in public.profiles.
+CREATE OR REPLACE FUNCTION public.promote_initial_admin(target_email text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_admin_count integer;
+  v_user_id uuid;
+BEGIN
+  SELECT COUNT(*) INTO v_admin_count FROM public.profiles WHERE role = 'admin';
+  IF v_admin_count > 0 THEN
+    RAISE EXCEPTION 'An Admin account already exists. Use the Admin Panel to manage additional roles.';
+  END IF;
+
+  SELECT id INTO v_user_id FROM public.profiles WHERE lower(email) = lower(trim(target_email));
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'No user profile found for email: %. Create the user in Supabase Auth first.', target_email;
+  END IF;
+
+  UPDATE public.profiles
+  SET role = 'admin', is_active = true, updated_at = now()
+  WHERE id = v_user_id;
+
+  RETURN 'Successfully promoted ' || lower(trim(target_email)) || ' to initial Admin.';
+END;
+$$;
+
+-- Revoke public/authenticated execution of bootstrap function so no frontend user can ever call it
+REVOKE ALL ON FUNCTION public.promote_initial_admin(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.promote_initial_admin(text) FROM anon;
+REVOKE ALL ON FUNCTION public.promote_initial_admin(text) FROM authenticated;
+
+-- Admin-only RPC to manage member roles (member <-> accountant, or promote co-admin) and active status
+CREATE OR REPLACE FUNCTION public.admin_update_member_access(
+  p_member_id uuid,
+  p_role text,
+  p_is_active boolean
+)
+RETURNS public.profiles
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_updated public.profiles%ROWTYPE;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Permission denied: Admin access required.';
+  END IF;
+
+  IF p_role NOT IN ('admin', 'accountant', 'member') THEN
+    RAISE EXCEPTION 'Invalid role.';
+  END IF;
+
+  IF p_member_id = auth.uid() AND (p_role <> 'admin' OR p_is_active = false) THEN
+    RAISE EXCEPTION 'You cannot demote or deactivate your own active Admin account.';
+  END IF;
+
+  UPDATE public.profiles
+  SET role = p_role, is_active = p_is_active, updated_at = now()
+  WHERE id = p_member_id
+  RETURNING * INTO v_updated;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Member not found.';
+  END IF;
+
+  RETURN v_updated;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.admin_update_member_access(uuid, text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.evaluate_meal_schedule(timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.current_meal_date() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_my_meal(text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_member_meal(uuid, date, text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_bulk_set_today_meals(text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_daily_meal_sheet(date) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_financial_summary(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_monthly_financial_sheet(text) TO authenticated;
+
