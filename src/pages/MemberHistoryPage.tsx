@@ -242,12 +242,12 @@ export const MemberHistoryPage: React.FC = () => {
 
         {/* Monthly Auto-Calculated Summary Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Meals ({monthKey})
               </CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
+              <CardTitle className="text-2xl font-bold tabular-nums text-slate-900">
                 {summary?.my_meals ?? mealCounts.total}
               </CardTitle>
             </CardHeader>
@@ -257,12 +257,12 @@ export const MemberHistoryPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Total Deposit
               </CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums text-emerald-700">
+              <CardTitle className="text-2xl font-bold tabular-nums text-emerald-600">
                 {formatBDT(summary?.my_total_deposit ?? totalDeposited)}
               </CardTitle>
             </CardHeader>
@@ -271,12 +271,12 @@ export const MemberHistoryPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Total Expense
               </CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
+              <CardTitle className="text-2xl font-bold tabular-nums text-slate-900">
                 {formatBDT(summary?.my_total_expense ?? 0)}
               </CardTitle>
             </CardHeader>
@@ -289,25 +289,23 @@ export const MemberHistoryPage: React.FC = () => {
           <Card
             className={
               (summary?.my_due ?? 0) > 0
-                ? 'border-rose-200 bg-rose-50/40 shadow-sm'
-                : 'border-emerald-200 bg-emerald-50/40 shadow-sm'
+                ? 'rounded-2xl border-0 bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-md shadow-rose-600/20'
+                : 'rounded-2xl border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/20'
             }
           >
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-600">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-white/80">
                 {(summary?.my_due ?? 0) > 0 ? 'Due to Pay' : 'Balance Receivable'}
               </CardDescription>
-              <CardTitle
-                className={`text-2xl font-semibold tabular-nums ${
-                  (summary?.my_due ?? 0) > 0 ? 'text-rose-700' : 'text-emerald-700'
-                }`}
-              >
+              <CardTitle className="text-2xl font-bold tabular-nums text-white">
                 {(summary?.my_due ?? 0) > 0
                   ? formatBDT(summary?.my_due ?? 0)
                   : formatBDT(summary?.my_receivable ?? 0)}
               </CardTitle>
             </CardHeader>
-            <CardContent className="text-xs text-slate-500">Auto-calculated monthly</CardContent>
+            <CardContent className="text-xs text-white/85">
+              Lunch deducts 2:00 PM · Dinner 8:00 PM
+            </CardContent>
           </Card>
         </div>
 

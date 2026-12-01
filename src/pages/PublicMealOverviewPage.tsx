@@ -1,15 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Loader2, RefreshCw, Users } from 'lucide-react';
 import { getDefaultRouteForRole, useAuth } from '@/contexts/AuthContext';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { fetchTodayRunningSummary } from '@/services/mealApi';
-import type { FloorRunningSummaryRow } from '@/types/database';
+import { fetchFloorRunningMembers, fetchTodayRunningSummary } from '@/services/mealApi';
+import type { FloorRunningMemberRow, FloorRunningSummaryRow } from '@/types/database';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 function addDays(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -38,6 +45,15 @@ export const PublicMealOverviewPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Floor members modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedFloor, setSelectedFloor] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>(dhakaNow.localDate);
+  const [sessionFilter, setSessionFilter] = useState<'all' | 'lunch' | 'dinner'>('all');
+  const [floorMembers, setFloorMembers] = useState<FloorRunningMemberRow[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState<string | null>(null);
+
   const loadCounts = useCallback(async () => {
     if (!isSupabaseConfigured) {
       setLoading(false);
@@ -63,20 +79,55 @@ export const PublicMealOverviewPage: React.FC = () => {
     void loadCounts();
   }, [loadCounts]);
 
+  const openFloorMembers = async (
+    roomNumber: string,
+    targetDate: string,
+    initialFilter: 'all' | 'lunch' | 'dinner'
+  ) => {
+    setSelectedFloor(roomNumber);
+    setSelectedDate(targetDate);
+    setSessionFilter(initialFilter);
+    setFloorMembers([]);
+    setMembersError(null);
+    setModalOpen(true);
+
+    if (!isSupabaseConfigured) return;
+
+    setMembersLoading(true);
+    try {
+      const rows = await fetchFloorRunningMembers(roomNumber, targetDate);
+      setFloorMembers(rows);
+    } catch (err) {
+      setMembersError(err instanceof Error ? err.message : 'Unable to load floor member names.');
+    } finally {
+      setMembersLoading(false);
+    }
+  };
+
+  const filteredFloorMembers = useMemo(() => {
+    if (sessionFilter === 'lunch') {
+      return floorMembers.filter((m) => m.lunch_status === 'ON');
+    }
+    if (sessionFilter === 'dinner') {
+      return floorMembers.filter((m) => m.dinner_status === 'ON');
+    }
+    return floorMembers;
+  }, [floorMembers, sessionFilter]);
+
   const todayTotals = useMemo(() => summarize(todayRows), [todayRows]);
   const tomorrowTotals = useMemo(() => summarize(tomorrowRows), [tomorrowRows]);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-[#f4f7fb]">
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-xs font-extrabold text-white shadow-sm shadow-blue-600/20">
               MM
             </div>
             <div>
-              <span className="text-base font-semibold text-slate-900">MessMeal</span>
-              <span className="block text-xs text-slate-500">
+              <span className="text-base font-bold text-slate-900">MessMeal</span>
+              <span className="block text-xs font-medium text-slate-500">
                 Public Meal Headcount · {dhakaNow.formattedTime} ({dhakaNow.localDate})
               </span>
             </div>
@@ -88,20 +139,20 @@ export const PublicMealOverviewPage: React.FC = () => {
               size="sm"
               onClick={() => void loadCounts()}
               disabled={loading}
-              className="gap-1.5"
+              className="gap-1.5 rounded-xl border-slate-200"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
             {user && profile ? (
-              <Button size="sm" asChild className="bg-slate-900 text-white hover:bg-slate-800">
+              <Button size="sm" asChild className="rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-700">
                 <Link to={getDefaultRouteForRole(profile.role)}>
                   <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
                   Dashboard
                 </Link>
               </Button>
             ) : (
-              <Button size="sm" asChild className="bg-slate-900 text-white hover:bg-slate-800">
+              <Button size="sm" asChild className="rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-700">
                 <Link to="/login">Sign In</Link>
               </Button>
             )}
@@ -111,12 +162,12 @@ export const PublicMealOverviewPage: React.FC = () => {
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Today&apos;s Running Meals
           </h1>
           <p className="text-sm text-slate-500">
-            Live floor-wise meal counts for today and tomorrow&apos;s forecast. Member names and
-            financial records remain private.
+            Live floor-wise meal counts for today and tomorrow&apos;s forecast. Click any floor count
+            to see who is eating Lunch or Dinner. Financial records remain private.
           </p>
         </div>
 
@@ -124,90 +175,125 @@ export const PublicMealOverviewPage: React.FC = () => {
 
         {/* Today KPI Strip */}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Today&apos;s Lunch Running
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+              <CardTitle className="text-3xl font-bold tabular-nums text-emerald-600">
                 {todayTotals.lunch}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-slate-500">
-              Date: {dhakaNow.localDate}
+              Date: {dhakaNow.localDate} · Deducts at 2:00 PM
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Today&apos;s Dinner Running
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-emerald-700">
+              <CardTitle className="text-3xl font-bold tabular-nums text-blue-600">
                 {todayTotals.dinner}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-slate-500">
-              Date: {dhakaNow.localDate}
+              Date: {dhakaNow.localDate} · Deducts at 8:00 PM
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200 bg-slate-900 text-white shadow-sm">
+          <Card className="rounded-2xl border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/20">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-300">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
                 Total Running Today
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums text-white">
+              <CardTitle className="text-3xl font-bold tabular-nums text-white">
                 {todayTotals.total}
               </CardTitle>
             </CardHeader>
-            <CardContent className="text-xs text-slate-300">
+            <CardContent className="text-xs text-emerald-50">
               Across {todayTotals.members} active members
             </CardContent>
           </Card>
         </div>
 
         {/* Today Floor-Wise Breakdown */}
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
           <CardHeader className="border-b border-slate-100 pb-3">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-base text-slate-900">
+                <CardTitle className="text-base font-bold text-slate-900">
                   Floor-Wise Breakdown — Today ({dhakaNow.localDate})
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500">
-                  Number of Lunch and Dinner meals running on each floor.
+                  Click the Lunch, Dinner, or Members count on any floor to view names in a popup.
                 </CardDescription>
               </div>
-              <Badge variant="success">Live</Badge>
+              <Badge variant="success" className="rounded-full px-3">Live</Badge>
             </div>
           </CardHeader>
           <CardContent className="pt-4">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="pb-2.5 pr-4">Floor / Room</th>
-                    <th className="pb-2.5 pr-4 text-right">Members</th>
-                    <th className="pb-2.5 pr-4 text-right">Lunch</th>
-                    <th className="pb-2.5 pr-4 text-right">Dinner</th>
-                    <th className="pb-2.5 text-right">Total</th>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="rounded-l-lg px-3 py-2.5">Floor / Room</th>
+                    <th className="px-3 py-2.5 text-right">Members</th>
+                    <th className="px-3 py-2.5 text-right">Lunch</th>
+                    <th className="px-3 py-2.5 text-right">Dinner</th>
+                    <th className="rounded-r-lg px-3 py-2.5 text-right">Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {todayRows.map((r) => (
-                    <tr key={r.room_number} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 pr-4 font-medium text-slate-900">{r.room_number}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums text-slate-600">
-                        {r.active_members}
+                    <tr key={r.room_number} className="transition-colors hover:bg-slate-50/80">
+                      <td className="px-3 py-3 font-semibold text-slate-900">
+                        <div className="flex items-center gap-2">
+                          <span>{r.room_number}</span>
+                          <button
+                            type="button"
+                            onClick={() => void openFloorMembers(r.room_number, dhakaNow.localDate, 'all')}
+                            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                          >
+                            <Users className="h-3 w-3" />
+                            Names
+                          </button>
+                        </div>
                       </td>
-                      <td className="py-2.5 pr-4 text-right font-semibold tabular-nums text-emerald-700">
-                        {r.lunch_on_count}
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        <button
+                          type="button"
+                          onClick={() => void openFloorMembers(r.room_number, dhakaNow.localDate, 'all')}
+                          title={`View all ${r.active_members} members on ${r.room_number}`}
+                          className="inline-flex min-w-[2rem] items-center justify-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                        >
+                          {r.active_members}
+                        </button>
                       </td>
-                      <td className="py-2.5 pr-4 text-right font-semibold tabular-nums text-emerald-700">
-                        {r.dinner_on_count}
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        <button
+                          type="button"
+                          onClick={() => void openFloorMembers(r.room_number, dhakaNow.localDate, 'lunch')}
+                          title={`Click to view ${r.room_number} Lunch members`}
+                          aria-label={`${r.room_number} Lunch count ${r.lunch_on_count}`}
+                          className="inline-flex min-w-[2.25rem] items-center justify-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200/80 transition-colors hover:bg-emerald-100"
+                        >
+                          {r.lunch_on_count}
+                        </button>
                       </td>
-                      <td className="py-2.5 text-right font-semibold tabular-nums text-slate-900">
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        <button
+                          type="button"
+                          onClick={() => void openFloorMembers(r.room_number, dhakaNow.localDate, 'dinner')}
+                          title={`Click to view ${r.room_number} Dinner members`}
+                          aria-label={`${r.room_number} Dinner count ${r.dinner_on_count}`}
+                          className="inline-flex min-w-[2.25rem] items-center justify-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700 ring-1 ring-blue-200/80 transition-colors hover:bg-blue-100"
+                        >
+                          {r.dinner_on_count}
+                        </button>
+                      </td>
+                      <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
                         {r.total_running_meals}
                       </td>
                     </tr>
@@ -226,21 +312,22 @@ export const PublicMealOverviewPage: React.FC = () => {
         </Card>
 
         {/* Tomorrow Forecast */}
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
           <CardHeader className="border-b border-slate-100 pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base text-slate-900">
+                <CardTitle className="text-base font-bold text-slate-900">
                   Tomorrow&apos;s Meal Forecast ({tomorrowDate})
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500">
-                  Estimated headcount based on Auto (Continuous) members and advance schedules.
+                  Estimated headcount based on Auto (Continuous) members and advance schedules. Click
+                  counts to view names.
                 </CardDescription>
               </div>
               <div className="flex gap-2 text-xs">
-                <Badge variant="outline">Lunch: {tomorrowTotals.lunch}</Badge>
-                <Badge variant="outline">Dinner: {tomorrowTotals.dinner}</Badge>
-                <Badge variant="secondary">Total: {tomorrowTotals.total}</Badge>
+                <Badge variant="outline" className="rounded-full">Lunch: {tomorrowTotals.lunch}</Badge>
+                <Badge variant="outline" className="rounded-full">Dinner: {tomorrowTotals.dinner}</Badge>
+                <Badge variant="secondary" className="rounded-full">Total: {tomorrowTotals.total}</Badge>
               </div>
             </div>
           </CardHeader>
@@ -248,24 +335,36 @@ export const PublicMealOverviewPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="pb-2.5 pr-4">Floor / Room</th>
-                    <th className="pb-2.5 pr-4 text-right">Expected Lunch</th>
-                    <th className="pb-2.5 pr-4 text-right">Expected Dinner</th>
-                    <th className="pb-2.5 text-right">Expected Total</th>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="rounded-l-lg px-3 py-2.5">Floor / Room</th>
+                    <th className="px-3 py-2.5 text-right">Expected Lunch</th>
+                    <th className="px-3 py-2.5 text-right">Expected Dinner</th>
+                    <th className="rounded-r-lg px-3 py-2.5 text-right">Expected Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {tomorrowRows.map((r) => (
-                    <tr key={r.room_number} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 pr-4 font-medium text-slate-900">{r.room_number}</td>
-                      <td className="py-2.5 pr-4 text-right font-medium tabular-nums text-slate-800">
-                        {r.lunch_on_count}
+                    <tr key={r.room_number} className="transition-colors hover:bg-slate-50/80">
+                      <td className="px-3 py-3 font-semibold text-slate-900">{r.room_number}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        <button
+                          type="button"
+                          onClick={() => void openFloorMembers(r.room_number, tomorrowDate, 'lunch')}
+                          className="inline-flex min-w-[2.25rem] items-center justify-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/80 hover:bg-emerald-100"
+                        >
+                          {r.lunch_on_count}
+                        </button>
                       </td>
-                      <td className="py-2.5 pr-4 text-right font-medium tabular-nums text-slate-800">
-                        {r.dinner_on_count}
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        <button
+                          type="button"
+                          onClick={() => void openFloorMembers(r.room_number, tomorrowDate, 'dinner')}
+                          className="inline-flex min-w-[2.25rem] items-center justify-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200/80 hover:bg-blue-100"
+                        >
+                          {r.dinner_on_count}
+                        </button>
                       </td>
-                      <td className="py-2.5 text-right font-semibold tabular-nums text-slate-900">
+                      <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
                         {r.total_running_meals}
                       </td>
                     </tr>
@@ -276,6 +375,86 @@ export const PublicMealOverviewPage: React.FC = () => {
           </CardContent>
         </Card>
       </main>
+
+      {/* Floor Members Popup Dialog */}
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900">
+              {selectedFloor} — Running Members
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Meal status for {selectedDate} (Names &amp; ON/OFF status only)
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex gap-1.5 rounded-xl bg-slate-100 p-1">
+            {([
+              { id: 'lunch', label: `Lunch ON (${floorMembers.filter((m) => m.lunch_status === 'ON').length})` },
+              { id: 'dinner', label: `Dinner ON (${floorMembers.filter((m) => m.dinner_status === 'ON').length})` },
+              { id: 'all', label: `All (${floorMembers.length})` },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSessionFilter(tab.id)}
+                className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                  sessionFilter === tab.id
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {membersError && <Alert variant="destructive">{membersError}</Alert>}
+
+          {membersLoading ? (
+            <div className="flex items-center justify-center py-8 text-sm text-slate-500">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-blue-600" />
+              Loading floor members...
+            </div>
+          ) : filteredFloorMembers.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
+              No members with {sessionFilter === 'all' ? 'active status' : `${sessionFilter} ON`} on{' '}
+              {selectedFloor}.
+            </div>
+          ) : (
+            <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200/80">
+              {filteredFloorMembers.map((member, idx) => (
+                <div
+                  key={`${member.full_name}-${idx}`}
+                  className="flex items-center justify-between px-3.5 py-2.5 text-sm"
+                >
+                  <span className="font-medium text-slate-900">{member.full_name}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        member.lunch_status === 'ON'
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      Lunch: {member.lunch_status}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        member.dinner_status === 'ON'
+                          ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/80'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      Dinner: {member.dinner_status}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

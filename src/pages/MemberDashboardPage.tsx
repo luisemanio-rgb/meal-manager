@@ -62,26 +62,26 @@ export const MemberDashboardPage: React.FC = () => {
             Monthly Summary ({monthKey})
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="border-slate-200 bg-white shadow-sm">
+            <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Meals This Month
                 </CardDescription>
-                <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
+                <CardTitle className="text-2xl font-bold tabular-nums text-slate-900">
                   {summary?.my_meals ?? 0}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-slate-500">
-                Meal Rate: <strong className="text-slate-800">{formatBDT(summary?.meal_rate ?? 0)}</strong>
+                Rate: <strong className="text-slate-800">{formatBDT(summary?.meal_rate ?? 0)}</strong> · 2 PM / 8 PM BD
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200 bg-white shadow-sm">
+            <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Total Deposit (জমা)
                 </CardDescription>
-                <CardTitle className="text-2xl font-semibold tabular-nums text-emerald-700">
+                <CardTitle className="text-2xl font-bold tabular-nums text-emerald-600">
                   {formatBDT(summary?.my_total_deposit ?? 0)}
                 </CardTitle>
               </CardHeader>
@@ -90,12 +90,12 @@ export const MemberDashboardPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200 bg-white shadow-sm">
+            <Card className="rounded-2xl border-slate-200/80 bg-white shadow-sm">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Total Expense (খরচ)
                 </CardDescription>
-                <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900">
+                <CardTitle className="text-2xl font-bold tabular-nums text-slate-900">
                   {formatBDT(summary?.my_total_expense ?? 0)}
                 </CardTitle>
               </CardHeader>
@@ -108,28 +108,24 @@ export const MemberDashboardPage: React.FC = () => {
             <Card
               className={
                 (summary?.my_due ?? 0) > 0
-                  ? 'border-rose-200 bg-rose-50/40 shadow-sm'
-                  : 'border-emerald-200 bg-emerald-50/40 shadow-sm'
+                  ? 'rounded-2xl border-0 bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-md shadow-rose-600/20'
+                  : 'rounded-2xl border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/20'
               }
             >
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider text-slate-600">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-white/80">
                   {(summary?.my_due ?? 0) > 0
                     ? 'Due to Pay (দিবে)'
-                    : 'Receivable (পাবে)'}
+                    : 'Remaining Balance (পাবে)'}
                 </CardDescription>
-                <CardTitle
-                  className={`text-2xl font-semibold tabular-nums ${
-                    (summary?.my_due ?? 0) > 0 ? 'text-rose-700' : 'text-emerald-700'
-                  }`}
-                >
+                <CardTitle className="text-2xl font-bold tabular-nums text-white">
                   {(summary?.my_due ?? 0) > 0
                     ? formatBDT(summary?.my_due ?? 0)
                     : formatBDT(summary?.my_receivable ?? 0)}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-slate-500">
-                Auto-calculated from total bazar &amp; meals
+              <CardContent className="text-xs text-white/85">
+                Auto-deducts Lunch 2:00 PM · Dinner 8:00 PM
               </CardContent>
             </Card>
           </div>

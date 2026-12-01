@@ -11,12 +11,14 @@ import {
   deleteDeposit,
   deleteExpense,
   fetchAllProfiles,
+  fetchAutomationSettings,
   fetchDepositRequests,
   fetchDepositsForMonth,
   fetchExpensesForMonth,
   fetchMessPaymentSettings,
   fetchMonthlyFinancialSheet,
   reviewDepositRequest,
+  updateMealRateSettings,
   updateMessPaymentSettings,
 } from '@/services/mealApi';
 import type {
@@ -32,6 +34,14 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -61,6 +71,13 @@ export const FinancialManagerView: React.FC = () => {
   const [payInstructions, setPayInstructions] = useState('');
   const [savingPaySettings, setSavingPaySettings] = useState(false);
 
+  // Editable Meal Rate Modal
+  const [rateModalOpen, setRateModalOpen] = useState(false);
+  const [mealRateMode, setMealRateMode] = useState<'auto' | 'fixed'>('auto');
+  const [fixedLunchRate, setFixedLunchRate] = useState('0');
+  const [fixedDinnerRate, setFixedDinnerRate] = useState('0');
+  const [savingMealRate, setSavingMealRate] = useState(false);
+
   // Deposit form
   const [depMemberId, setDepMemberId] = useState('');
   const [depDate, setDepDate] = useState(dhakaNow.localDate);
@@ -82,19 +99,26 @@ export const FinancialManagerView: React.FC = () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [profs, sheet, deps, exps, reqs, payCfg] = await Promise.all([
+      const [profs, sheet, deps, exps, reqs, payCfg, autoCfg] = await Promise.all([
         fetchAllProfiles(),
         fetchMonthlyFinancialSheet(monthKey),
         fetchDepositsForMonth(monthKey),
         fetchExpensesForMonth(monthKey),
         fetchDepositRequests().catch(() => [] as DepositRequest[]),
         fetchMessPaymentSettings().catch(() => null),
+        fetchAutomationSettings().catch(() => null),
       ]);
       setMembers(profs);
       setSettlement(sheet);
       setDeposits(deps);
       setExpenses(exps);
       setDepositRequests(reqs);
+
+      if (autoCfg) {
+        setMealRateMode(autoCfg.meal_rate_mode ?? 'auto');
+        setFixedLunchRate(String(autoCfg.fixed_lunch_rate ?? 0));
+        setFixedDinnerRate(String(autoCfg.fixed_dinner_rate ?? 0));
+      }
 
       if (payCfg) {
         setBkashNum(payCfg.bkash_number ?? '');
@@ -186,6 +210,37 @@ export const FinancialManagerView: React.FC = () => {
     for (const p of members) m.set(p.id, p.full_name);
     return m;
   }, [members]);
+
+  const handleSaveMealRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const lRate = Number(fixedLunchRate);
+    const dRate = Number(fixedDinnerRate);
+    if (!Number.isFinite(lRate) || lRate < 0 || !Number.isFinite(dRate) || dRate < 0) {
+      setErrorMsg('Enter valid non-negative Lunch and Dinner rates.');
+      return;
+    }
+    setSavingMealRate(true);
+    try {
+      await updateMealRateSettings({
+        mode: mealRateMode,
+        lunchRate: lRate,
+        dinnerRate: dRate,
+      });
+      setRateModalOpen(false);
+      setSuccessMsg(
+        mealRateMode === 'fixed'
+          ? `Fixed Meal Rates saved (Lunch: ${formatBDT(lRate)}, Dinner: ${formatBDT(dRate)}).`
+          : 'Switched Meal Rate to Auto-calculated from Bazar.'
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to update meal rate.');
+    } finally {
+      setSavingMealRate(false);
+    }
+  };
 
   const handleSavePaymentSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -347,7 +402,7 @@ export const FinancialManagerView: React.FC = () => {
             settlement.
           </p>
         </div>
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <Label htmlFor="fin-month">Month</Label>
             <Input
@@ -357,6 +412,89 @@ export const FinancialManagerView: React.FC = () => {
               onChange={(e) => setMonthKey(e.target.value)}
             />
           </div>
+          <Dialog open={rateModalOpen} onOpenChange={setRateModalOpen}>
+            <DialogTrigger asChild>
+              <Button variant="default" className="bg-slate-900 text-white hover:bg-slate-800">
+                Edit Meal Rate
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>Meal Rate Settings</DialogTitle>
+                <DialogDescription className="text-xs text-slate-500">
+                  Set fixed Lunch and Dinner rates directly, or calculate automatically from Bazar
+                  expenses.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSaveMealRate} className="space-y-4">
+                <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setMealRateMode('fixed')}
+                    className={`rounded-md py-2 text-xs font-medium transition-all ${
+                      mealRateMode === 'fixed'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    Fixed Rate (Manual)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMealRateMode('auto')}
+                    className={`rounded-md py-2 text-xs font-medium transition-all ${
+                      mealRateMode === 'auto'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    Auto from Bazar
+                  </button>
+                </div>
+
+                {mealRateMode === 'fixed' ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fixed-lunch-rate">Lunch Rate (BDT)</Label>
+                      <Input
+                        id="fixed-lunch-rate"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={fixedLunchRate}
+                        onChange={(e) => setFixedLunchRate(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fixed-dinner-rate">Dinner Rate (BDT)</Label>
+                      <Input
+                        id="fixed-dinner-rate"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={fixedDinnerRate}
+                        onChange={(e) => setFixedDinnerRate(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                    Meal Rate = Total Bazar Expenses ÷ Total Consumed Meals.
+                  </p>
+                )}
+
+                <Button
+                  type="submit"
+                  disabled={savingMealRate}
+                  className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                >
+                  {savingMealRate ? 'Saving...' : 'Save Meal Rate'}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
           <Button variant="outline" onClick={handleExportCsv} className="gap-2">
             <Download className="h-4 w-4" />
             Export CSV
@@ -379,8 +517,17 @@ export const FinancialManagerView: React.FC = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-slate-500">
-            Meal Rate: <strong className="text-slate-900">{formatBDT(totals.mealRate)}</strong> /
-            meal
+            {mealRateMode === 'fixed' ? (
+              <>
+                Fixed: Lunch <strong className="text-slate-900">{formatBDT(Number(fixedLunchRate))}</strong>{' '}
+                · Dinner <strong className="text-slate-900">{formatBDT(Number(fixedDinnerRate))}</strong>
+              </>
+            ) : (
+              <>
+                Auto Meal Rate: <strong className="text-slate-900">{formatBDT(totals.mealRate)}</strong>{' '}
+                / meal
+              </>
+            )}
           </CardContent>
         </Card>
         <Card className="border-slate-200 bg-white shadow-sm">

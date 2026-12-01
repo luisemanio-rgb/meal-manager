@@ -150,21 +150,23 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="mb-6 flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold tracking-tight text-white shadow-sm">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50/70 to-indigo-100/60 px-4 py-10">
+      {/* Ambient soft background accents */}
+      <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-200/40 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-teal-200/40 blur-3xl" />
+
+      <div className="relative z-10 mb-6 flex flex-col items-center text-center">
+        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-teal-500 text-base font-extrabold tracking-tight text-white shadow-lg shadow-blue-600/25 ring-4 ring-white/80">
           MM
         </div>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">MessMeal</h1>
-          <p className="text-xs text-slate-500">
-            Meal Scheduling &amp; Mess Accounting · Asia/Dhaka
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">MessMeal</h1>
+        <p className="mt-0.5 text-xs font-medium text-slate-500">
+          Meal Scheduling &amp; Mess Accounting · Asia/Dhaka
+        </p>
       </div>
 
       {!configured && (
-        <Alert variant="warning" className="mb-6 max-w-md">
+        <Alert variant="warning" className="relative z-10 mb-6 max-w-md rounded-2xl bg-white/95 shadow-sm">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
             <div>
@@ -178,9 +180,9 @@ export const LoginPage: React.FC = () => {
         </Alert>
       )}
 
-      <Card className="w-full max-w-md border-slate-200 bg-white shadow-sm">
-        <CardHeader className="space-y-1 border-b border-slate-100 pb-4">
-          <CardTitle className="text-lg font-semibold text-slate-900">
+      <Card className="relative z-10 w-full max-w-md rounded-3xl border border-white/90 bg-white/95 shadow-xl shadow-slate-900/5 backdrop-blur-md">
+        <CardHeader className="space-y-1 border-b border-slate-100 pb-4 text-center">
+          <CardTitle className="text-xl font-bold text-slate-900">
             {view === 'login'
               ? portalMeta[portal].label
               : view === 'signup'
@@ -208,10 +210,10 @@ export const LoginPage: React.FC = () => {
           {view === 'login' && (
             <>
               <div>
-                <Label className="mb-2 block text-xs font-medium text-slate-500">
+                <Label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Account Portal
                 </Label>
-                <div className="grid grid-cols-3 rounded-lg bg-slate-100 p-1">
+                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100/90 p-1">
                   {(['member', 'accountant', 'admin'] as LoginPortal[]).map((p) => {
                     const Icon = portalMeta[p].icon;
                     const active = portal === p;
@@ -223,9 +225,9 @@ export const LoginPage: React.FC = () => {
                           setPortal(p);
                           setErrorMsg(null);
                         }}
-                        className={`flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-all ${
+                        className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all ${
                           active
-                            ? 'bg-white text-slate-900 shadow-sm'
+                            ? 'bg-white text-blue-600 shadow-sm'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
@@ -239,30 +241,39 @@ export const LoginPage: React.FC = () => {
 
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-email">Email</Label>
-                  <Input
-                    id="login-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
+                  <Label htmlFor="login-email" className="text-xs font-semibold text-slate-700">
+                    Email
+                  </Label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      id="login-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="h-11 rounded-xl border-slate-200 bg-slate-50/70 pl-10 focus:bg-white"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="login-password">Password</Label>
+                    <Label htmlFor="login-password" className="text-xs font-semibold text-slate-700">
+                      Password
+                    </Label>
                     <button
                       type="button"
                       onClick={() => switchView('forgot')}
-                      className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
+                      className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline"
                     >
                       Forgot password?
                     </button>
                   </div>
                   <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <Input
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
@@ -271,13 +282,13 @@ export const LoginPage: React.FC = () => {
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pr-10"
+                      className="h-11 rounded-xl border-slate-200 bg-slate-50/70 pl-10 pr-10 focus:bg-white"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -286,7 +297,7 @@ export const LoginPage: React.FC = () => {
 
                 <Button
                   type="submit"
-                  className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                  className="h-11 w-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition-all hover:from-blue-700 hover:to-indigo-700"
                   disabled={submitting || !configured}
                 >
                   {submitting ? (
@@ -309,7 +320,7 @@ export const LoginPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => switchView('signup')}
-                    className="font-semibold text-emerald-700 hover:underline"
+                    className="font-semibold text-teal-600 hover:text-teal-700 hover:underline"
                   >
                     Member Sign Up
                   </button>
@@ -317,7 +328,7 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <Link
                     to="/overview"
-                    className="font-medium text-slate-700 underline-offset-2 hover:text-slate-900 hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-blue-600 underline-offset-2 hover:text-blue-700 hover:underline"
                   >
                     View Today&apos;s Running Meals (No login required) →
                   </Link>

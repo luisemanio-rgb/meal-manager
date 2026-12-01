@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { PublicMealOverviewPage } from '@/pages/PublicMealOverviewPage';
 
@@ -17,10 +18,15 @@ vi.mock('@/lib/supabase', () => ({
   getSupabaseClient: vi.fn(),
 }));
 
+const mockFetchFloorRunningMembers = vi.fn().mockResolvedValue([
+  { full_name: 'Abdullah Al Mamun', lunch_status: 'ON', dinner_status: 'ON' },
+  { full_name: 'Tariqul Islam', lunch_status: 'OFF', dinner_status: 'ON' },
+]);
+
 vi.mock('@/services/mealApi', () => ({
   fetchTodayRunningSummary: vi
     .fn()
-    .mockResolvedValueOnce([
+    .mockResolvedValue([
       {
         meal_date: '2026-12-01',
         room_number: '3rd Floor',
@@ -29,21 +35,12 @@ vi.mock('@/services/mealApi', () => ({
         dinner_on_count: 4,
         total_running_meals: 7,
       },
-    ])
-    .mockResolvedValueOnce([
-      {
-        meal_date: '2026-12-02',
-        room_number: '3rd Floor',
-        active_members: 4,
-        lunch_on_count: 2,
-        dinner_on_count: 2,
-        total_running_meals: 4,
-      },
     ]),
+  fetchFloorRunningMembers: (...args: unknown[]) => mockFetchFloorRunningMembers(...args),
 }));
 
 describe('Public Meal Overview Page (No Login Required)', () => {
-  it('displays floor-wise today running meals and tomorrow forecast without exposing member PII', async () => {
+  it('displays floor-wise today running meals and tomorrow forecast', async () => {
     render(
       <MemoryRouter>
         <PublicMealOverviewPage />
@@ -57,5 +54,31 @@ describe('Public Meal Overview Page (No Login Required)', () => {
     expect(screen.getByText("Today's Running Meals")).toBeInTheDocument();
     expect(screen.getAllByText('7').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('link', { name: 'Sign In' })).toBeInTheDocument();
+  });
+
+  it('opens floor member names popup when clicking Lunch count on a floor row', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <PublicMealOverviewPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '3rd Floor Lunch count 3' })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: '3rd Floor Lunch count 3' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('3rd Floor — Running Members')).toBeInTheDocument();
+      expect(screen.getByText('Abdullah Al Mamun')).toBeInTheDocument();
+    });
+
+    // Filtered to Lunch ON initially, so Tariqul Islam (OFF lunch) is hidden until switching to All or Dinner ON
+    expect(screen.queryByText('Tariqul Islam')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /All \(2\)/i }));
+    expect(screen.getByText('Tariqul Islam')).toBeInTheDocument();
   });
 });

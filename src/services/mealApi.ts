@@ -6,6 +6,7 @@ import type {
   DepositRequest,
   ExpenseCategory,
   ExpenseRecord,
+  FloorRunningMemberRow,
   FloorRunningSummaryRow,
   MealAutomationSettings,
   MealChangeLog,
@@ -407,6 +408,21 @@ export async function reviewDepositRequest(params: {
   return data as DepositRequest;
 }
 
+export async function updateMealRateSettings(params: {
+  mode: 'auto' | 'fixed';
+  lunchRate: number;
+  dinnerRate: number;
+}): Promise<MealAutomationSettings> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('update_meal_rate_settings', {
+    p_mode: params.mode,
+    p_lunch_rate: params.lunchRate,
+    p_dinner_rate: params.dinnerRate,
+  });
+  if (error) throw new Error(error.message);
+  return data as MealAutomationSettings;
+}
+
 export async function fetchTodayRunningSummary(date?: string): Promise<FloorRunningSummaryRow[]> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.rpc('get_today_running_summary', {
@@ -414,6 +430,19 @@ export async function fetchTodayRunningSummary(date?: string): Promise<FloorRunn
   });
   if (error) throw new Error(error.message);
   return (data ?? []) as FloorRunningSummaryRow[];
+}
+
+export async function fetchFloorRunningMembers(
+  roomNumber: string,
+  date?: string
+): Promise<FloorRunningMemberRow[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_floor_running_members', {
+    p_date: date ?? null,
+    p_room_number: roomNumber,
+  });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as FloorRunningMemberRow[];
 }
 
 export async function fetchExpensesForMonth(monthKey: string): Promise<ExpenseRecord[]> {

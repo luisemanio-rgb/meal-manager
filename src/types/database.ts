@@ -29,6 +29,9 @@ export interface MealAutomationSettings {
   timezone: string; // e.g. 'Asia/Dhaka'
   manual_override: ManualOverrideMode;
   override_date: string | null; // YYYY-MM-DD
+  meal_rate_mode?: 'auto' | 'fixed';
+  fixed_lunch_rate?: number;
+  fixed_dinner_rate?: number;
   updated_by: string | null;
   updated_at: string;
 }
@@ -121,6 +124,12 @@ export interface FloorRunningSummaryRow {
   lunch_on_count: number;
   dinner_on_count: number;
   total_running_meals: number;
+}
+
+export interface FloorRunningMemberRow {
+  full_name: string;
+  lunch_status: MealStatus;
+  dinner_status: MealStatus;
 }
 
 export interface ExpenseRecord {
