@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { MemberMealControl } from '@/components/meals/MemberMealControl';
+import { LowBalanceWarningPopup } from '@/components/meals/LowBalanceWarningPopup';
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import { DEFAULT_AUTOMATION_SETTINGS } from '@/lib/mealSchedule';
 import type { DailyMealSheetRow, MealAutomationSettings, MealRecord, Profile } from '@/types/database';
@@ -25,11 +26,13 @@ vi.mock('@/contexts/AuthContext', () => ({
     profile: mockAdminProfile,
     loading: false,
     signOut: vi.fn(),
+    refreshProfile: vi.fn(),
   }),
 }));
 
 const mockFetchDailyMealSheet = vi.fn<() => Promise<DailyMealSheetRow[]>>();
 const mockFetchAutomationSettings = vi.fn<() => Promise<MealAutomationSettings>>();
+const mockFetchMyFinancialSummary = vi.fn();
 
 vi.mock('@/services/mealApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/mealApi')>();
@@ -37,6 +40,7 @@ vi.mock('@/services/mealApi', async (importOriginal) => {
     ...actual,
     fetchDailyMealSheet: () => mockFetchDailyMealSheet(),
     fetchAutomationSettings: () => mockFetchAutomationSettings(),
+    fetchMyFinancialSummary: (...args: unknown[]) => mockFetchMyFinancialSummary(...args),
     adminSetMemberMeal: vi.fn().mockResolvedValue(undefined),
     adminBulkSetTodayMeals: vi.fn().mockResolvedValue(3),
   };
@@ -223,5 +227,52 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     await waitFor(() => {
       expect(screen.getByText('5')).toBeInTheDocument();
     });
+  });
+
+  it('supports Both ON / Both OFF quick button and opens 30-day calendar preview modal', async () => {
+    const user = userEvent.setup();
+    const onBoth = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={[
+          {
+            id: 'off-10',
+            member_id: 'm1',
+            meal_date: '2026-12-10',
+            session: 'lunch',
+            status: 'OFF',
+            updated_by: 'm1',
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+        ]}
+        initialMealMode="continuous"
+        nowOverride={new Date('2026-12-01T12:00:00+06:00')}
+        onToggleBothOverride={onBoth}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Both OFF' }));
+    expect(onBoth).toHaveBeenCalledWith('OFF');
+
+    await user.click(screen.getByRole('button', { name: /Preview 30-Day Calendar/i }));
+    expect(screen.getByText(/Monthly Meal Schedule Preview/i)).toBeInTheDocument();
+  });
+
+  it('shows dismissible Low Balance Warning popup when remaining balance is <= 150 BDT', async () => {
+    const user = userEvent.setup();
+    sessionStorage.clear();
+
+    render(<LowBalanceWarningPopup memberId="m-low" balanceOverride={120} />);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/Low Meal Balance Warning/i)).toBeInTheDocument();
+    expect(screen.getByText(/অলমোস্ট ফুরিয়ে গেছে/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close warning' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

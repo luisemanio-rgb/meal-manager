@@ -1,8 +1,9 @@
 export type UserRole = 'admin' | 'accountant' | 'member';
 export type MealSession = 'lunch' | 'dinner';
 export type MealStatus = 'ON' | 'OFF';
+export type MealMode = 'daily' | 'continuous';
 export type ManualOverrideMode = 'none' | 'force_open' | 'force_closed';
-export type PaymentMethod = 'cash' | 'bkash' | 'nagad' | 'bank' | 'other';
+export type PaymentMethod = 'cash' | 'online' | 'bkash' | 'nagad' | 'bank' | 'other';
 export type ExpenseCategory = 'bazar' | 'utility' | 'other';
 
 export interface Profile {
@@ -12,6 +13,7 @@ export interface Profile {
   phone: string | null;
   room_number: string | null;
   role: UserRole;
+  meal_mode?: MealMode;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -50,6 +52,19 @@ export interface MealChangeLog {
   change_source: 'member' | 'admin_override' | 'system_reset';
   note: string | null;
   changed_at: string;
+}
+
+export interface MemberMealSchedule {
+  id: string;
+  member_id: string;
+  start_date: string;
+  end_date: string;
+  apply_lunch: boolean;
+  apply_dinner: boolean;
+  scheduled_status: MealStatus;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface DepositRecord {

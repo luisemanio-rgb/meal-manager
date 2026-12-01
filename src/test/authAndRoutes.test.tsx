@@ -17,12 +17,14 @@ let mockAuthState: {
   profile: Profile | null;
   loading: boolean;
   isRecoveryMode: boolean;
+  recoveryError?: string | null;
   configured: boolean;
 } = {
   user: null,
   profile: null,
   loading: false,
   isRecoveryMode: false,
+  recoveryError: null,
   configured: true,
 };
 
@@ -160,7 +162,7 @@ describe('Authentication, Role Enforcement & Protected Routes', () => {
 
     await user.click(screen.getByRole('button', { name: /admin/i }));
     await user.type(screen.getByLabelText(/email/i), 'admin@mess.local');
-    await user.type(screen.getByLabelText(/password/i), 'StrongAdminPass123!');
+    await user.type(screen.getByLabelText(/^password$/i), 'StrongAdminPass123!');
     await user.click(screen.getByRole('button', { name: /sign in as admin/i }));
 
     await waitFor(() => {
@@ -205,7 +207,7 @@ describe('Authentication, Role Enforcement & Protected Routes', () => {
     expect(mockSignOut).toHaveBeenCalled();
   });
 
-  it('does NOT expose public Admin registration in Sign Up tab', async () => {
+  it('does NOT expose public Admin registration in Sign Up view', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/login']}>
@@ -213,7 +215,7 @@ describe('Authentication, Role Enforcement & Protected Routes', () => {
       </MemoryRouter>
     );
 
-    await user.click(screen.getByRole('tab', { name: /member sign up/i }));
+    await user.click(screen.getByRole('button', { name: /member sign up/i }));
     expect(
       screen.getByText(/Admin accounts cannot be created publicly/i)
     ).toBeInTheDocument();

@@ -217,7 +217,7 @@ BEGIN
 
   INSERT INTO public.meals (member_id, meal_date, session, status, updated_by)
   VALUES (v_uid, v_sched.local_date, p_session, p_status, v_uid)
-  ON CONFLICT (member_id, meal_date, session)
+  ON CONFLICT ON CONSTRAINT meals_unique_member_date_session
   DO UPDATE SET
     status = EXCLUDED.status,
     updated_by = v_uid,
@@ -271,7 +271,7 @@ BEGIN
 
   INSERT INTO public.meals (member_id, meal_date, session, status, updated_by)
   VALUES (p_member_id, p_meal_date, p_session, p_status, auth.uid())
-  ON CONFLICT (member_id, meal_date, session)
+  ON CONFLICT ON CONSTRAINT meals_unique_member_date_session
   DO UPDATE SET
     status = EXCLUDED.status,
     updated_by = auth.uid(),

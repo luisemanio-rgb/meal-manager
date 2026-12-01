@@ -1,4 +1,4 @@
-import type { MealAutomationSettings, MealRecord, MealStatus } from '@/types/database';
+import type { MealAutomationSettings, MealMode, MealRecord, MealStatus } from '@/types/database';
 
 export const DEFAULT_AUTOMATION_SETTINGS: MealAutomationSettings = {
   id: 1,
@@ -216,15 +216,18 @@ export function evaluateMealSchedule(
 
 /**
  * Resolves Lunch and Dinner status for a specific Bangladesh calendar date.
- * Because meals are stored per-date, any date without rows automatically resolves to OFF / OFF,
- * guaranteeing that yesterday's ON status never carries over into today after midnight reset.
+ * - In 'daily' mode (default): any date without rows automatically resolves to OFF / OFF,
+ *   guaranteeing that yesterday's ON status never carries over into today after midnight reset.
+ * - In 'continuous' (Auto) mode: meals stay ON unless explicitly turned OFF for that date.
  */
 export function resolveMemberDailyMeals(
   records: Pick<MealRecord, 'meal_date' | 'session' | 'status'>[],
-  targetDate: string
+  targetDate: string,
+  mealMode: MealMode = 'daily'
 ): { lunch: MealStatus; dinner: MealStatus } {
-  let lunch: MealStatus = 'OFF';
-  let dinner: MealStatus = 'OFF';
+  const defaultStatus: MealStatus = mealMode === 'continuous' ? 'ON' : 'OFF';
+  let lunch: MealStatus = defaultStatus;
+  let dinner: MealStatus = defaultStatus;
 
   for (const r of records) {
     if (r.meal_date !== targetDate) continue;

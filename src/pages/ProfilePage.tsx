@@ -63,7 +63,7 @@ export const ProfilePage: React.FC = () => {
     }
     setSavingPassword(true);
     try {
-      await updatePassword(newPassword, currentPassword);
+      await updatePassword(newPassword, currentPassword.trim() || undefined);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -187,11 +187,11 @@ export const ProfilePage: React.FC = () => {
             )}
             <form onSubmit={handlePasswordChange} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="cur-pass">Current Password</Label>
+                <Label htmlFor="cur-pass">Current Password (optional if already signed in)</Label>
                 <Input
                   id="cur-pass"
                   type="password"
-                  required
+                  placeholder="Leave blank if you don't remember your current password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                 />

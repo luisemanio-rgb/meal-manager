@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export const ResetPasswordPage: React.FC = () => {
-  const { user, loading, updatePassword } = useAuth();
+  const { user, loading, recoveryError, updatePassword } = useAuth();
   const navigate = useNavigate();
 
   const [newPassword, setNewPassword] = useState('');
@@ -59,9 +59,10 @@ export const ResetPasswordPage: React.FC = () => {
             <Alert>Verifying password reset link...</Alert>
           ) : (
             !user && (
-              <Alert variant="warning">
-                Open this page directly from the password reset link sent to your email so your
-                recovery session is active.
+              <Alert variant={recoveryError ? 'destructive' : 'warning'}>
+                {recoveryError
+                  ? `${recoveryError} Please go back to Sign In → Reset and request a new reset link.`
+                  : 'No active recovery session. Please open the latest password reset link from your email (or request a new one from the Reset tab).'}
               </Alert>
             )
           )}
@@ -81,6 +82,7 @@ export const ResetPasswordPage: React.FC = () => {
                 type="password"
                 required
                 minLength={8}
+                disabled={!user || submitting}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
@@ -92,6 +94,7 @@ export const ResetPasswordPage: React.FC = () => {
                 type="password"
                 required
                 minLength={8}
+                disabled={!user || submitting}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />

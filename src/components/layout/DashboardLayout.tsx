@@ -16,6 +16,7 @@ import {
   History,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { LowBalanceWarningPopup } from '@/components/meals/LowBalanceWarningPopup';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -84,6 +85,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
 
   return (
     <div className="min-h-screen bg-background">
+      <LowBalanceWarningPopup memberId={profile.id} />
       {/* Top Bar (Mobile + Dhaka Clock Header) */}
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
@@ -97,13 +99,15 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <Link to={navItems[0]?.to || '/member'} className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-                <UtensilsCrossed className="h-5 w-5" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold tracking-tight text-white">
+                MM
               </div>
               <div>
-                <span className="text-base font-bold tracking-tight">MessMeal</span>
-                <span className="hidden text-xs text-muted-foreground sm:block">
-                  Bangladesh Meal & Account Manager
+                <span className="text-base font-semibold tracking-tight text-slate-900">
+                  MessMeal
+                </span>
+                <span className="hidden text-xs text-slate-500 sm:block">
+                  Meal &amp; Account Ledger
                 </span>
               </div>
             </Link>

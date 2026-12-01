@@ -7,9 +7,11 @@ import type {
   ExpenseRecord,
   MealAutomationSettings,
   MealChangeLog,
+  MealMode,
   MealRecord,
   MealSession,
   MealStatus,
+  MemberMealSchedule,
   MonthlySettlementRow,
   MyFinancialSummary,
   PaymentMethod,
@@ -82,6 +84,64 @@ export async function setMyMeal(session: MealSession, status: MealStatus) {
   });
   if (error) throw new Error(error.message);
   return data;
+}
+
+export async function setMyBothMeals(status: MealStatus) {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('set_my_both_meals', {
+    p_status: status,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function setMyMealMode(mode: MealMode): Promise<MealMode> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('set_my_meal_mode', {
+    p_mode: mode,
+  });
+  if (error) throw new Error(error.message);
+  return data as MealMode;
+}
+
+export async function fetchMyMealSchedules(memberId: string): Promise<MemberMealSchedule[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('member_meal_schedules')
+    .select('*')
+    .eq('member_id', memberId)
+    .order('start_date', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MemberMealSchedule[];
+}
+
+export async function saveMyMealSchedule(params: {
+  startDate: string;
+  endDate: string;
+  status: MealStatus;
+  applyLunch: boolean;
+  applyDinner: boolean;
+  note?: string;
+}): Promise<MemberMealSchedule> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('save_member_meal_schedule', {
+    p_start_date: params.startDate,
+    p_end_date: params.endDate,
+    p_status: params.status,
+    p_apply_lunch: params.applyLunch,
+    p_apply_dinner: params.applyDinner,
+    p_note: params.note ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as MemberMealSchedule;
+}
+
+export async function deleteMyMealSchedule(scheduleId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('delete_member_meal_schedule', {
+    p_schedule_id: scheduleId,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function fetchDailyMealSheet(date?: string): Promise<DailyMealSheetRow[]> {

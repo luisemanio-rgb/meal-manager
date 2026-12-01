@@ -11,6 +11,7 @@ interface AuthContextValue {
   profile: Profile | null;
   loading: boolean;
   isRecoveryMode: boolean;
+  recoveryError: string | null;
   configured: boolean;
   signInWithPortal: (email: string, password: string, portal: LoginPortal) => Promise<Profile>;
   signUpMember: (params: {
@@ -47,6 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
   const fetchProfile = useCallback(async (userId: string): Promise<Profile | null> => {
     if (!isSupabaseConfigured) return null;
@@ -88,14 +90,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const init = async () => {
       try {
         // Handle recovery hash/query links cleanly before HashRouter overwrites URL
-        const rawHash = window.location.hash;
-        if (rawHash.includes('type=recovery')) {
+        const rawHash = window.location.hash.replace(/^#/, '');
+        const hashParams = new URLSearchParams(rawHash);
+        const searchParams = new URLSearchParams(window.location.search);
+
+        const urlErr =
+          hashParams.get('error_description') || searchParams.get('error_description');
+        if (urlErr) {
+          setRecoveryError(urlErr.replace(/\+/g, ' '));
           setIsRecoveryMode(true);
         }
 
-        const {
+        const hashType = hashParams.get('type');
+        const accessToken = hashParams.get('access_token');
+        const refreshToken = hashParams.get('refresh_token');
+
+        if (hashType === 'recovery' || rawHash.includes('type=recovery')) {
+          setIsRecoveryMode(true);
+        }
+
+        let {
           data: { session: currentSession },
         } = await supabase.auth.getSession();
+
+        // Fallback: if implicit recovery tokens are in URL hash and session isn't hydrated yet
+        if (!currentSession && accessToken && refreshToken && hashType === 'recovery') {
+          const { data: setSessData, error: setSessErr } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (!setSessErr && setSessData.session) {
+            currentSession = setSessData.session;
+          }
+        }
 
         if (!mounted) return;
         setSession(currentSession);
@@ -294,6 +321,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         loading,
         isRecoveryMode,
+        recoveryError,
         configured: isSupabaseConfigured,
         signInWithPortal,
         signUpMember,

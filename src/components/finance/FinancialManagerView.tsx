@@ -472,9 +472,10 @@ export const FinancialManagerView: React.FC = () => {
                     onChange={(e) => setDepMethod(e.target.value as PaymentMethod)}
                   >
                     <option value="cash">Cash</option>
-                    <option value="bkash">bKash</option>
-                    <option value="nagad">Nagad</option>
-                    <option value="bank">Bank</option>
+                    <option value="online">Online (Transfer)</option>
+                    <option value="bkash">Online · bKash</option>
+                    <option value="nagad">Online · Nagad</option>
+                    <option value="bank">Online · Bank</option>
                     <option value="other">Other</option>
                   </select>
                 </div>

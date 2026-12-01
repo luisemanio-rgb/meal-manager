@@ -2,15 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Calculator,
   CheckCircle2,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   Lock,
   Shield,
   User,
   UserPlus,
-  UtensilsCrossed,
 } from 'lucide-react';
 import { getDefaultRouteForRole, type LoginPortal, useAuth } from '@/contexts/AuthContext';
 import { Alert } from '@/components/ui/alert';
@@ -18,7 +20,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export const LoginPage: React.FC = () => {
   const {
@@ -33,10 +34,11 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [portal, setPortal] = useState<LoginPortal>('member');
-  const [authTab, setAuthTab] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [view, setView] = useState<'login' | 'signup' | 'forgot'>('login');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [roomNumber, setRoomNumber] = useState('');
@@ -54,6 +56,12 @@ export const LoginPage: React.FC = () => {
       navigate(getDefaultRouteForRole(profile.role), { replace: true });
     }
   }, [user, profile, isRecoveryMode, navigate]);
+
+  const switchView = (nextView: 'login' | 'signup' | 'forgot') => {
+    setView(nextView);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,7 +102,7 @@ export const LoginPage: React.FC = () => {
       } else {
         setSuccessMsg('Member account created and signed in!');
       }
-      setAuthTab('login');
+      setView('login');
       setPortal('member');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Registration failed.');
@@ -126,7 +134,7 @@ export const LoginPage: React.FC = () => {
   > = {
     member: {
       label: 'Member Login',
-      desc: 'Toggle your daily Lunch & Dinner and check your meal balance.',
+      desc: 'Manage your daily meals, schedule dates, and view deposits.',
       icon: User,
     },
     accountant: {
@@ -136,21 +144,21 @@ export const LoginPage: React.FC = () => {
     },
     admin: {
       label: 'Admin Login',
-      desc: 'Restricted to authorized Mess Admin. Verified by database RLS.',
+      desc: 'Restricted to authorized Mess Admin. Protected by database RLS.',
       icon: Shield,
     },
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-emerald-50 via-slate-50 to-teal-50 px-4 py-10">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-10">
       <div className="mb-6 flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-          <UtensilsCrossed className="h-6 w-6" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold tracking-tight text-white shadow-sm">
+          MM
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">MessMeal Manager</h1>
-          <p className="text-sm text-muted-foreground">
-            Free-Tier Automated Meal & Financial System (Asia/Dhaka)
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">MessMeal</h1>
+          <p className="text-xs text-slate-500">
+            Meal Scheduling &amp; Mess Accounting · Asia/Dhaka
           </p>
         </div>
       </div>
@@ -163,65 +171,47 @@ export const LoginPage: React.FC = () => {
               <p className="font-semibold">Supabase Configuration Required</p>
               <p className="mt-1 text-xs">
                 Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in{' '}
-                <code>.env</code> (local) or GitHub Repository Secrets (deployment). See{' '}
-                <code>README.md</code> for setup instructions.
+                <code>.env</code> (local) or GitHub Repository Secrets (deployment).
               </p>
             </div>
           </div>
         </Alert>
       )}
 
-      <Card className="w-full max-w-md shadow-lg">
-        <CardHeader className="pb-4">
-          <CardTitle>
-            {authTab === 'login'
+      <Card className="w-full max-w-md border-slate-200 bg-white shadow-sm">
+        <CardHeader className="space-y-1 border-b border-slate-100 pb-4">
+          <CardTitle className="text-lg font-semibold text-slate-900">
+            {view === 'login'
               ? portalMeta[portal].label
-              : authTab === 'signup'
-                ? 'Member Registration'
+              : view === 'signup'
+                ? 'Create Member Account'
                 : 'Reset Password'}
           </CardTitle>
-          <CardDescription>
-            {authTab === 'login'
+          <CardDescription className="text-xs text-slate-500">
+            {view === 'login'
               ? portalMeta[portal].desc
-              : authTab === 'signup'
-                ? 'Create a regular Mess Member account. Admin accounts cannot be created publicly.'
-                : 'Enter your account email to receive a secure password reset link.'}
+              : view === 'signup'
+                ? 'Register as a mess member. Admin accounts cannot be created publicly.'
+                : 'Enter your registered email to receive a password reset link.'}
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-4">
-          <Tabs
-            value={authTab}
-            onValueChange={(val) => {
-              setAuthTab(val as 'login' | 'signup' | 'forgot');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-          >
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="login">Sign In</TabsTrigger>
-              <TabsTrigger value="signup">Member Sign Up</TabsTrigger>
-              <TabsTrigger value="forgot">Reset</TabsTrigger>
-            </TabsList>
+        <CardContent className="space-y-4 pt-5">
+          {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
+          {successMsg && (
+            <Alert variant="success" className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{successMsg}</span>
+            </Alert>
+          )}
 
-            {errorMsg && (
-              <Alert variant="destructive" className="mt-3">
-                {errorMsg}
-              </Alert>
-            )}
-            {successMsg && (
-              <Alert variant="success" className="mt-3 flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{successMsg}</span>
-              </Alert>
-            )}
-
-            <TabsContent value="login" className="space-y-4">
+          {view === 'login' && (
+            <>
               <div>
-                <Label className="mb-2 block text-xs uppercase tracking-wider text-muted-foreground">
-                  Select Login Portal
+                <Label className="mb-2 block text-xs font-medium text-slate-500">
+                  Account Portal
                 </Label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 rounded-lg bg-slate-100 p-1">
                   {(['member', 'accountant', 'admin'] as LoginPortal[]).map((p) => {
                     const Icon = portalMeta[p].icon;
                     const active = portal === p;
@@ -233,13 +223,13 @@ export const LoginPage: React.FC = () => {
                           setPortal(p);
                           setErrorMsg(null);
                         }}
-                        className={`flex flex-col items-center gap-1 rounded-lg border p-2.5 text-xs font-medium transition-all ${
+                        className={`flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-all ${
                           active
-                            ? 'border-primary bg-emerald-50 text-primary ring-1 ring-primary'
-                            : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        <Icon className="h-4 w-4" />
+                        <Icon className="h-3.5 w-3.5" />
                         <span className="capitalize">{p}</span>
                       </button>
                     );
@@ -247,7 +237,7 @@ export const LoginPage: React.FC = () => {
                 </div>
               </div>
 
-              <form onSubmit={handleLogin} className="space-y-3">
+              <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="login-email">Email</Label>
                   <Input
@@ -262,21 +252,41 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-password">Password</Label>
-                  <Input
-                    id="login-password"
-                    type="password"
-                    required
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="login-password">Password</Label>
+                    <button
+                      type="button"
+                      onClick={() => switchView('forgot')}
+                      className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
 
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="w-full bg-slate-900 text-white hover:bg-slate-800"
                   disabled={submitting || !configured}
                 >
                   {submitting ? (
@@ -292,9 +302,22 @@ export const LoginPage: React.FC = () => {
                   )}
                 </Button>
               </form>
-            </TabsContent>
 
-            <TabsContent value="signup" className="space-y-3">
+              <div className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+                New mess member?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchView('signup')}
+                  className="font-semibold text-emerald-700 hover:underline"
+                >
+                  Member Sign Up
+                </button>
+              </div>
+            </>
+          )}
+
+          {view === 'signup' && (
+            <>
               <form onSubmit={handleSignUp} className="space-y-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="signup-name">Full Name</Label>
@@ -350,7 +373,11 @@ export const LoginPage: React.FC = () => {
                   />
                 </div>
 
-                <Button type="submit" className="w-full" disabled={submitting || !configured}>
+                <Button
+                  type="submit"
+                  className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                  disabled={submitting || !configured}
+                >
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -364,10 +391,23 @@ export const LoginPage: React.FC = () => {
                   )}
                 </Button>
               </form>
-            </TabsContent>
 
-            <TabsContent value="forgot" className="space-y-3">
-              <form onSubmit={handleForgotPassword} className="space-y-3">
+              <div className="border-t border-slate-100 pt-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => switchView('login')}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Back to Sign In
+                </button>
+              </div>
+            </>
+          )}
+
+          {view === 'forgot' && (
+            <>
+              <form onSubmit={handleForgotPassword} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="reset-email">Account Email</Label>
                   <Input
@@ -379,7 +419,11 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting || !configured}>
+                <Button
+                  type="submit"
+                  className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                  disabled={submitting || !configured}
+                >
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -393,8 +437,19 @@ export const LoginPage: React.FC = () => {
                   )}
                 </Button>
               </form>
-            </TabsContent>
-          </Tabs>
+
+              <div className="border-t border-slate-100 pt-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => switchView('login')}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Back to Sign In
+                </button>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
