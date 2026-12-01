@@ -6,6 +6,7 @@ import {
   Globe,
   Loader2,
   Lock,
+  RotateCcw,
   Save,
   ShieldAlert,
   Unlock,
@@ -22,6 +23,7 @@ import {
   adminSetMemberMeal,
   fetchAllProfiles,
   fetchAutomationSettings,
+  fetchDailyMealSheet,
   updateAutomationSettings,
 } from '@/services/mealApi';
 import type {
@@ -65,6 +67,22 @@ export const AdminAutomationSettingsPage: React.FC = () => {
   const [corrStatus, setCorrStatus] = useState<MealStatus>('ON');
   const [corrNote, setCorrNote] = useState('');
   const [savingCorrection, setSavingCorrection] = useState(false);
+
+  // Snapshot for reverting bulk Today's Meal Status changes
+  interface BulkSnapshot {
+    mealDate: string;
+    session: MealSession;
+    appliedStatus: MealStatus;
+    previousRows: Array<{ member_id: string; status: MealStatus }>;
+  }
+  const [lastBulkSnapshot, setLastBulkSnapshot] = useState<BulkSnapshot | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('messmeal_last_bulk_snapshot');
+      return raw ? (JSON.parse(raw) as BulkSnapshot) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -201,14 +219,70 @@ export const AdminAutomationSettingsPage: React.FC = () => {
     setSuccessMsg(null);
     setSaving(true);
     try {
+      const targetDate = liveSchedule.localDate;
+      const currentSheet = await fetchDailyMealSheet(targetDate);
+      const snapshot: BulkSnapshot = {
+        mealDate: targetDate,
+        session,
+        appliedStatus: status,
+        previousRows: currentSheet.map((row) => ({
+          member_id: row.member_id,
+          status: session === 'lunch' ? row.lunch_status : row.dinner_status,
+        })),
+      };
+
       const count = await adminBulkSetTodayMeals({
         session,
         status,
         note: 'Admin schedule override',
       });
-      setSuccessMsg(`Updated today's ${session} to ${status} for ${count} active members.`);
+
+      setLastBulkSnapshot(snapshot);
+      try {
+        sessionStorage.setItem('messmeal_last_bulk_snapshot', JSON.stringify(snapshot));
+      } catch {
+        // Ignore storage quota errors
+      }
+      setSuccessMsg(
+        `Updated today's ${session} to ${status} for ${count} active members. Click Reset if you want to undo this change.`
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Bulk meal change failed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetLastBulk = async () => {
+    if (!lastBulkSnapshot) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setSaving(true);
+    try {
+      await Promise.all(
+        lastBulkSnapshot.previousRows.map((prev) =>
+          adminSetMemberMeal({
+            memberId: prev.member_id,
+            mealDate: lastBulkSnapshot.mealDate,
+            session: lastBulkSnapshot.session,
+            status: prev.status,
+            note: `Reset bulk ${lastBulkSnapshot.session} override to previous state`,
+          })
+        )
+      );
+      const restoredSession = lastBulkSnapshot.session;
+      const restoredCount = lastBulkSnapshot.previousRows.length;
+      setLastBulkSnapshot(null);
+      try {
+        sessionStorage.removeItem('messmeal_last_bulk_snapshot');
+      } catch {
+        // Ignore
+      }
+      setSuccessMsg(
+        `Reset complete: restored today's ${restoredSession} for ${restoredCount} member(s) back to their previous status.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to reset bulk meal change.');
     } finally {
       setSaving(false);
     }
@@ -431,7 +505,14 @@ export const AdminAutomationSettingsPage: React.FC = () => {
 
             {/* Bulk Today's Meal Status */}
             <div className="rounded-xl border bg-muted/30 p-4">
-              <h4 className="mb-2 text-sm font-semibold">Change Today&apos;s Meal Status (All Members)</h4>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold">Change Today&apos;s Meal Status (All Members)</h4>
+                {lastBulkSnapshot && (
+                  <span className="text-xs font-medium text-amber-700">
+                    Undo available for bulk {lastBulkSnapshot.session} → {lastBulkSnapshot.appliedStatus}
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -468,6 +549,21 @@ export const AdminAutomationSettingsPage: React.FC = () => {
                   onClick={() => void handleBulkToday('dinner', 'OFF')}
                 >
                   Set Today&apos;s Dinner OFF
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lastBulkSnapshot ? 'default' : 'outline'}
+                  disabled={saving || !lastBulkSnapshot}
+                  onClick={() => void handleResetLastBulk()}
+                  className={
+                    lastBulkSnapshot
+                      ? 'gap-1.5 bg-amber-600 text-white hover:bg-amber-700'
+                      : 'gap-1.5 opacity-60'
+                  }
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset Last Bulk Change
                 </Button>
               </div>
             </div>

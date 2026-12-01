@@ -92,7 +92,12 @@ export const MealCalendarPreviewDialog: React.FC<MealCalendarPreviewDialogProps>
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5 border-slate-200 bg-white text-slate-900 shadow-xs hover:bg-slate-100 hover:text-slate-900"
+        >
           <CalendarDays className="h-4 w-4 text-emerald-700" />
           Preview 30-Day Calendar
         </Button>

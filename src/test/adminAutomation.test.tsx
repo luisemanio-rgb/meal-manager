@@ -6,7 +6,13 @@ import { AdminAutomationSettingsPage } from '@/pages/AdminAutomationSettingsPage
 import { DEFAULT_AUTOMATION_SETTINGS } from '@/lib/mealSchedule';
 import type { Profile } from '@/types/database';
 
-const { adminProfile, mockUpdateAutomationSettings } = vi.hoisted(() => ({
+const {
+  adminProfile,
+  mockUpdateAutomationSettings,
+  mockFetchDailyMealSheet,
+  mockAdminBulkSetTodayMeals,
+  mockAdminSetMemberMeal,
+} = vi.hoisted(() => ({
   adminProfile: {
     id: 'admin-1',
     full_name: 'Mess Admin',
@@ -19,6 +25,9 @@ const { adminProfile, mockUpdateAutomationSettings } = vi.hoisted(() => ({
     updated_at: '2026-12-01T00:00:00Z',
   } as Profile,
   mockUpdateAutomationSettings: vi.fn(),
+  mockFetchDailyMealSheet: vi.fn(),
+  mockAdminBulkSetTodayMeals: vi.fn(),
+  mockAdminSetMemberMeal: vi.fn(),
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({
@@ -38,12 +47,16 @@ vi.mock('@/services/mealApi', async (importOriginal) => {
     fetchAutomationSettings: vi.fn().mockResolvedValue(defaults),
     fetchAllProfiles: vi.fn().mockResolvedValue([adminProfile]),
     updateAutomationSettings: (...args: unknown[]) => mockUpdateAutomationSettings(...args),
+    fetchDailyMealSheet: (...args: unknown[]) => mockFetchDailyMealSheet(...args),
+    adminBulkSetTodayMeals: (...args: unknown[]) => mockAdminBulkSetTodayMeals(...args),
+    adminSetMemberMeal: (...args: unknown[]) => mockAdminSetMemberMeal(...args),
   };
 });
 
 describe('Admin Panel -> Settings -> Meal Automation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
   });
 
   it('displays automation status and allows Admin to disable and save automation settings', async () => {
@@ -85,6 +98,68 @@ describe('Admin Panel -> Settings -> Meal Automation', () => {
       expect(
         screen.getByText('Meal automation settings saved and applied to all users.')
       ).toBeInTheDocument();
+    });
+  });
+
+  it('snapshots individual meal statuses before bulk change and restores them when Reset Last Bulk Change is clicked', async () => {
+    const user = userEvent.setup();
+    mockFetchDailyMealSheet.mockResolvedValueOnce([
+      {
+        member_id: 'm-1',
+        full_name: 'Abdullah',
+        room_number: '4',
+        role: 'member',
+        lunch_status: 'ON',
+        dinner_status: 'OFF',
+        lunch_updated_at: null,
+        dinner_updated_at: null,
+      },
+      {
+        member_id: 'm-2',
+        full_name: 'Alamin',
+        room_number: '4',
+        role: 'member',
+        lunch_status: 'OFF',
+        dinner_status: 'OFF',
+        lunch_updated_at: null,
+        dinner_updated_at: null,
+      },
+    ]);
+    mockAdminBulkSetTodayMeals.mockResolvedValueOnce(2);
+    mockAdminSetMemberMeal.mockResolvedValue({});
+
+    render(
+      <MemoryRouter>
+        <AdminAutomationSettingsPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: "Set Today's Lunch OFF" })).toBeInTheDocument();
+    });
+
+    const resetBtn = screen.getByRole('button', { name: /Reset Last Bulk Change/i });
+    expect(resetBtn).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: "Set Today's Lunch OFF" }));
+
+    await waitFor(() => {
+      expect(mockAdminBulkSetTodayMeals).toHaveBeenCalledWith(
+        expect.objectContaining({ session: 'lunch', status: 'OFF' })
+      );
+      expect(resetBtn).toBeEnabled();
+    });
+
+    await user.click(resetBtn);
+
+    await waitFor(() => {
+      expect(mockAdminSetMemberMeal).toHaveBeenCalledWith(
+        expect.objectContaining({ memberId: 'm-1', session: 'lunch', status: 'ON' })
+      );
+      expect(mockAdminSetMemberMeal).toHaveBeenCalledWith(
+        expect.objectContaining({ memberId: 'm-2', session: 'lunch', status: 'OFF' })
+      );
+      expect(screen.getByText(/Reset complete: restored today's lunch/i)).toBeInTheDocument();
     });
   });
 });
