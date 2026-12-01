@@ -249,10 +249,49 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
         await onToggleOverride('lunch', nextStatus);
         await onToggleOverride('dinner', nextStatus);
       } else {
-        await setMyBothMeals(nextStatus);
+        await setMyBothMeals(nextStatus, {
+          memberId,
+          mealMode,
+          tomorrowDate,
+        });
       }
 
+      const nowIso = new Date().toISOString();
       setMeals((prev) => {
+        if (mealMode === 'continuous') {
+          const targetDates = Array.from({ length: 60 }, (_, idx) =>
+            addDaysToDateStr(tomorrowDate, idx)
+          );
+          const targetSet = new Set(targetDates);
+          const kept = prev.filter((m) => !targetSet.has(m.meal_date));
+          const updatedFuture: MealRecord[] = [];
+          for (const dateStr of targetDates) {
+            updatedFuture.push(
+              {
+                id: `${memberId}-${dateStr}-lunch`,
+                member_id: memberId,
+                meal_date: dateStr,
+                session: 'lunch',
+                status: nextStatus,
+                updated_by: memberId,
+                created_at: nowIso,
+                updated_at: nowIso,
+              },
+              {
+                id: `${memberId}-${dateStr}-dinner`,
+                member_id: memberId,
+                meal_date: dateStr,
+                session: 'dinner',
+                status: nextStatus,
+                updated_by: memberId,
+                created_at: nowIso,
+                updated_at: nowIso,
+              }
+            );
+          }
+          return [...kept, ...updatedFuture];
+        }
+
         const filtered = prev.filter((m) => m.meal_date !== tomorrowDate);
         return [
           ...filtered,
@@ -263,8 +302,8 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             session: 'lunch',
             status: nextStatus,
             updated_by: memberId,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
+            created_at: nowIso,
+            updated_at: nowIso,
           },
           {
             id: `${memberId}-${tomorrowDate}-dinner`,
@@ -273,14 +312,16 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
             session: 'dinner',
             status: nextStatus,
             updated_by: memberId,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
+            created_at: nowIso,
+            updated_at: nowIso,
           },
         ];
       });
 
       setConfirmation(
-        `Both Lunch & Dinner updated to ${nextStatus} for ${tomorrowDate} (tomorrow) at ${schedule.formattedTime}. Locks permanently at ${schedule.resetTimeLabel}.`
+        mealMode === 'continuous'
+          ? `Auto Mode: All upcoming meals starting tomorrow (${tomorrowDate}) updated to ${nextStatus}. Today (${schedule.localDate}) stays locked.`
+          : `Both Lunch & Dinner updated to ${nextStatus} for ${tomorrowDate} (tomorrow) at ${schedule.formattedTime}. Locks permanently at ${schedule.resetTimeLabel}.`
       );
       if (!initialSettings) {
         await loadData();
@@ -609,7 +650,9 @@ export const MemberMealControl: React.FC<MemberMealControlProps> = ({
                   Tomorrow&apos;s Meals ({tomorrowDate}) — Cut-off at {schedule.resetTimeLabel}
                 </p>
                 <p className="text-xs text-slate-600">
-                  Set your Lunch &amp; Dinner for tomorrow before {schedule.resetTimeLabel}. After {schedule.resetTimeLabel}, changes lock permanently.
+                  {mealMode === 'continuous'
+                    ? `Auto Mode active: Both ON / Both OFF applies from tomorrow (${tomorrowDate}) across all upcoming days.`
+                    : `Set your Lunch & Dinner for tomorrow before ${schedule.resetTimeLabel}. After ${schedule.resetTimeLabel}, changes lock permanently.`}
                 </p>
               </div>
             </div>

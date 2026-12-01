@@ -92,12 +92,54 @@ export async function setMyMeal(session: MealSession, status: MealStatus) {
   return data;
 }
 
-export async function setMyBothMeals(status: MealStatus) {
+export async function setMyBothMeals(
+  status: MealStatus,
+  options?: { memberId?: string; mealMode?: MealMode; tomorrowDate?: string }
+) {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.rpc('set_my_both_meals', {
     p_status: status,
   });
   if (error) throw new Error(error.message);
+
+  // In Auto (Continuous) mode, ensure ALL upcoming days (tomorrow + next 60 days)
+  // match the Both ON / Both OFF toggle across Preview, Live Monitor, and daily billing,
+  // even before migration 017 is executed in Supabase SQL Editor.
+  if (options?.mealMode === 'continuous' && options.memberId && options.tomorrowDate) {
+    const [y, m, d] = options.tomorrowDate.split('-').map(Number);
+    const rows: Array<{
+      member_id: string;
+      meal_date: string;
+      session: MealSession;
+      status: MealStatus;
+      updated_by: string;
+    }> = [];
+    for (let offset = 0; offset < 60; offset += 1) {
+      const dateStr = new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+      rows.push(
+        {
+          member_id: options.memberId,
+          meal_date: dateStr,
+          session: 'lunch',
+          status,
+          updated_by: options.memberId,
+        },
+        {
+          member_id: options.memberId,
+          meal_date: dateStr,
+          session: 'dinner',
+          status,
+          updated_by: options.memberId,
+        }
+      );
+    }
+
+    const { error: upsertError } = await supabase
+      .from('meals')
+      .upsert(rows, { onConflict: 'member_id,meal_date,session' });
+    if (upsertError) throw new Error(upsertError.message);
+  }
+
   return data;
 }
 

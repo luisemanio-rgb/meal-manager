@@ -372,4 +372,58 @@ describe('Member Meal Selection UI & Admin Real-Time Monitoring', () => {
     expect(screen.getByText('ON (30 days)')).toBeInTheDocument();
     expect(screen.getByText('OFF (1 days)')).toBeInTheDocument();
   });
+
+  it('turns ALL upcoming days OFF and ON when Both OFF / Both ON is clicked in Auto (Continuous) mode', async () => {
+    const user = userEvent.setup();
+    const onBoth = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <MemberMealControl
+        memberId="m1"
+        initialSettings={DEFAULT_AUTOMATION_SETTINGS}
+        initialMeals={[
+          {
+            id: 'today-lunch',
+            member_id: 'm1',
+            meal_date: '2026-12-01',
+            session: 'lunch',
+            status: 'ON',
+            updated_by: 'm1',
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+          {
+            id: 'today-dinner',
+            member_id: 'm1',
+            meal_date: '2026-12-01',
+            session: 'dinner',
+            status: 'ON',
+            updated_by: 'm1',
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+        ]}
+        initialMealMode="continuous"
+        nowOverride={new Date('2026-12-01T12:00:00+06:00')}
+        onToggleBothOverride={onBoth}
+      />
+    );
+
+    // Click Both OFF in Auto mode => all 30 upcoming days (Dec 2..31) turn OFF while Dec 1 stays ON (locked today)
+    await user.click(screen.getByRole('button', { name: 'Both OFF' }));
+    expect(onBoth).toHaveBeenCalledWith('OFF');
+
+    await user.click(screen.getByRole('button', { name: /Preview 30-Day Calendar/i }));
+    expect(screen.getByText('OFF (30 days)')).toBeInTheDocument();
+    expect(screen.getByText('ON (1 days)')).toBeInTheDocument();
+
+    // Close preview, click Both ON => all 30 upcoming days turn back ON (31 total ON with locked Dec 1)
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Both ON' }));
+    expect(onBoth).toHaveBeenCalledWith('ON');
+
+    await user.click(screen.getByRole('button', { name: /Preview 30-Day Calendar/i }));
+    expect(screen.getByText('ON (31 days)')).toBeInTheDocument();
+    expect(screen.getByText('OFF (0 days)')).toBeInTheDocument();
+  });
 });
