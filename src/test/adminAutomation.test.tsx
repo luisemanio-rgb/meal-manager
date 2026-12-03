@@ -162,4 +162,25 @@ describe('Admin Panel -> Settings -> Meal Automation', () => {
       expect(screen.getByText(/Reset complete: restored today's lunch/i)).toBeInTheDocument();
     });
   });
+
+  it('builds floor-wise WhatsApp and SMS links in Section E for cook/manager dispatch', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <AdminAutomationSettingsPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Floor-Wise Meal Report (WhatsApp / SMS)')).toBeInTheDocument();
+    });
+
+    const phoneInput = screen.getByLabelText(/Cook \/ Recipient Phone/i);
+    await user.type(phoneInput, '01712345678');
+
+    const waLink = screen.getByRole('link', { name: /Send WhatsApp/i });
+    const smsLink = screen.getByRole('link', { name: /Send SMS/i });
+    expect(waLink.getAttribute('href')).toContain('https://wa.me/8801712345678?text=');
+    expect(smsLink.getAttribute('href')).toContain('sms:01712345678?body=');
+  });
 });

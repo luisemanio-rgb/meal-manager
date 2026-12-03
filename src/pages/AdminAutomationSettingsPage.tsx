@@ -13,6 +13,7 @@ import {
   UserCog,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { FloorMealDispatchBox } from '@/components/meals/FloorMealDispatchBox';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   DEFAULT_AUTOMATION_SETTINGS,
@@ -67,6 +68,7 @@ export const AdminAutomationSettingsPage: React.FC = () => {
   const [corrStatus, setCorrStatus] = useState<MealStatus>('ON');
   const [corrNote, setCorrNote] = useState('');
   const [savingCorrection, setSavingCorrection] = useState(false);
+  const [reportRefreshSignal, setReportRefreshSignal] = useState(0);
 
   // Snapshot for reverting bulk Today's Meal Status changes
   interface BulkSnapshot {
@@ -207,6 +209,7 @@ export const AdminAutomationSettingsPage: React.FC = () => {
         `Corrected ${memberName}'s ${corrSession} on ${corrDate} to ${corrStatus}.`
       );
       setCorrNote('');
+      setReportRefreshSignal((v) => v + 1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Correction failed.');
     } finally {
@@ -246,6 +249,7 @@ export const AdminAutomationSettingsPage: React.FC = () => {
       setSuccessMsg(
         `Updated today's ${session} to ${status} for ${count} active members. Click Reset if you want to undo this change.`
       );
+      setReportRefreshSignal((v) => v + 1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Bulk meal change failed.');
     } finally {
@@ -281,6 +285,7 @@ export const AdminAutomationSettingsPage: React.FC = () => {
       setSuccessMsg(
         `Reset complete: restored today's ${restoredSession} for ${restoredCount} member(s) back to their previous status.`
       );
+      setReportRefreshSignal((v) => v + 1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to reset bulk meal change.');
     } finally {
@@ -647,6 +652,13 @@ export const AdminAutomationSettingsPage: React.FC = () => {
                 </Button>
               </div>
             </form>
+
+            {/* Floor-Wise Meal Count Report (WhatsApp / SMS) */}
+            <FloorMealDispatchBox
+              todayDate={liveSchedule.localDate}
+              formattedTime={liveSchedule.formattedTime}
+              refreshSignal={reportRefreshSignal}
+            />
           </CardContent>
         </Card>
       </div>
