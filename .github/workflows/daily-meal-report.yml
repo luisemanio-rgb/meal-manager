@@ -1,0 +1,164 @@
+name: Daily Floor Meal Auto-Report
+
+on:
+  schedule:
+    # 12:05 AM BD (18:05 UTC) & 10:05 AM BD (04:05 UTC)
+    - cron: '5 18 * * *'
+    - cron: '5 4 * * *'
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'Optional YYYY-MM-DD override (defaults to today in Asia/Dhaka)'
+        required: false
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch floor summary and dispatch configured channels
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          MEAL_REPORT_WEBHOOK_URL: ${{ secrets.MEAL_REPORT_WEBHOOK_URL }}
+          INPUT_TARGET_DATE: ${{ github.event.inputs.target_date }}
+        run: |
+          node <<'EOF'
+          const {
+            SUPABASE_URL,
+            SUPABASE_ANON_KEY,
+            TELEGRAM_BOT_TOKEN,
+            TELEGRAM_CHAT_ID,
+            CALLMEBOT_PHONE,
+            CALLMEBOT_APIKEY,
+            MEAL_REPORT_WEBHOOK_URL,
+            INPUT_TARGET_DATE,
+          } = process.env;
+
+          const hasTelegram = Boolean(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID);
+          const hasCallMeBot = Boolean(CALLMEBOT_PHONE && CALLMEBOT_APIKEY);
+          const hasWebhook = Boolean(MEAL_REPORT_WEBHOOK_URL);
+
+          if (!hasTelegram && !hasCallMeBot && !hasWebhook) {
+            console.log('No notification secrets configured; skipping auto-report cleanly.');
+            process.exit(0);
+          }
+
+          if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+            console.log('Supabase URL/anon key secrets not set; skipping cleanly.');
+            process.exit(0);
+          }
+
+          async function main() {
+            const dhakaNow = new Intl.DateTimeFormat('en-CA', {
+              timeZone: 'Asia/Dhaka',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+            }).format(new Date());
+
+            const dhakaTime = new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'Asia/Dhaka',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            }).format(new Date());
+
+            const targetDate = (INPUT_TARGET_DATE || '').trim() || dhakaNow;
+            const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
+
+            const res = await fetch(`${baseUrl}/rest/v1/rpc/get_today_running_summary`, {
+              method: 'POST',
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ p_date: targetDate }),
+            });
+
+            if (!res.ok) {
+              throw new Error(`Supabase RPC failed: HTTP ${res.status}`);
+            }
+
+            const rows = await res.json();
+            let totalLunch = 0;
+            let totalDinner = 0;
+
+            const lines = [
+              `MessMeal Scheduled Report — ${targetDate}`,
+              `Time: ${dhakaTime} BD`,
+              '',
+              'Floor-Wise Meal Count:',
+            ];
+
+            if (!Array.isArray(rows) || rows.length === 0) {
+              lines.push('• No floor meal data found.');
+            } else {
+              for (const row of rows) {
+                const l = Number(row.lunch_on_count || 0);
+                const d = Number(row.dinner_on_count || 0);
+                totalLunch += l;
+                totalDinner += d;
+                lines.push(`• ${row.room_number}: Lunch ${l} | Dinner ${d} (Total: ${l + d})`);
+              }
+            }
+
+            const grandTotal = totalLunch + totalDinner;
+            lines.push('');
+            lines.push(`Grand Total: Lunch ${totalLunch} | Dinner ${totalDinner} (Total: ${grandTotal} Meals)`);
+            const message = lines.join('\n');
+
+            if (hasTelegram) {
+              const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: message }),
+              });
+              if (!tgRes.ok) {
+                throw new Error(`Telegram send failed: HTTP ${tgRes.status}`);
+              }
+              console.log('Dispatched to Telegram.');
+            }
+
+            if (hasCallMeBot) {
+              const digits = CALLMEBOT_PHONE.replace(/[^\d]/g, '');
+              const normalized = digits.startsWith('01') && digits.length === 11 ? `88${digits}` : digits;
+              const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(normalized)}&text=${encodeURIComponent(message)}&apikey=${encodeURIComponent(CALLMEBOT_APIKEY)}`;
+              const cmbRes = await fetch(url);
+              if (!cmbRes.ok) {
+                throw new Error(`CallMeBot send failed: HTTP ${cmbRes.status}`);
+              }
+              console.log('Dispatched to CallMeBot WhatsApp.');
+            }
+
+            if (hasWebhook) {
+              const whRes = await fetch(MEAL_REPORT_WEBHOOK_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  event: 'floor_meal_scheduled_report',
+                  date: targetDate,
+                  timeBD: dhakaTime,
+                  message,
+                  totalLunch,
+                  totalDinner,
+                  grandTotal,
+                  floors: rows,
+                }),
+              });
+              if (!whRes.ok) {
+                throw new Error(`Webhook send failed: HTTP ${whRes.status}`);
+              }
+              console.log('Dispatched to Webhook.');
+            }
+          }
+
+          main().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF

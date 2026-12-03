@@ -176,6 +176,7 @@ export const AdminAutomationSettingsPage: React.FC = () => {
       );
       setSettings(updated);
       setManualOverride(updated.manual_override);
+      setReportRefreshSignal((v) => v + 1);
       const label =
         mode === 'force_open'
           ? 'Meal selection manually OPENED.'

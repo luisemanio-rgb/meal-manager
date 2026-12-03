@@ -183,4 +183,54 @@ describe('Admin Panel -> Settings -> Meal Automation', () => {
     expect(waLink.getAttribute('href')).toContain('https://wa.me/8801712345678?text=');
     expect(smsLink.getAttribute('href')).toContain('sms:01712345678?body=');
   });
+
+  it('configures Auto-Send channels and dispatches report on demand', async () => {
+    localStorage.clear();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => '{"ok":true}',
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter>
+          <AdminAutomationSettingsPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Floor-Wise Meal Report (WhatsApp / SMS)')).toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole('button', { name: /Auto-Send Settings/i }));
+      await user.type(screen.getByLabelText(/Telegram Bot Token/i), 'bot-token-123');
+      await user.type(screen.getByLabelText(/Telegram Chat \/ Group ID/i), '-100999');
+      await user.type(
+        screen.getByLabelText(/Custom Webhook URL/i),
+        'https://example.com/webhook'
+      );
+
+      await user.click(screen.getByRole('button', { name: /Send Auto Report Now/i }));
+
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          'https://api.telegram.org/botbot-token-123/sendMessage',
+          expect.objectContaining({ method: 'POST' })
+        );
+        expect(fetchMock).toHaveBeenCalledWith(
+          'https://example.com/webhook',
+          expect.objectContaining({ method: 'POST' })
+        );
+        expect(
+          screen.getByText(/Auto-sent \(manual test\).*Telegram \+ Webhook/i)
+        ).toBeInTheDocument();
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
 });
