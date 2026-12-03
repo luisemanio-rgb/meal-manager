@@ -91,17 +91,19 @@ export const AdminMealGridPage: React.FC = () => {
   const handleExportGoogleSheetCsv = () => {
     const firstDayCol = colLetter(2); // C
     const lastDayCol = colLetter(1 + daysInMonth.length); // e.g. AG for 31 days
-    const totalMealsColIdx = 2 + daysInMonth.length;
-    const totalMealsCol = colLetter(totalMealsColIdx);
-    const mealCostCol = colLetter(totalMealsColIdx + 1);
-    const sharedCostCol = colLetter(totalMealsColIdx + 2);
-    const totalExpCol = colLetter(totalMealsColIdx + 3);
-    const depositCol = colLetter(totalMealsColIdx + 4);
+    const baseColIdx = 2 + daysInMonth.length; // AH
+    const lunchCntCol = colLetter(baseColIdx);
+    const dinnerCntCol = colLetter(baseColIdx + 1);
+    const totalMealsCol = colLetter(baseColIdx + 2);
+    const mealCostCol = colLetter(baseColIdx + 3);
+    const sharedCostCol = colLetter(baseColIdx + 4);
+    const totalExpCol = colLetter(baseColIdx + 5);
+    const depositCol = colLetter(baseColIdx + 6);
 
     const startDataRow = 4;
     const endDataRow = Math.max(startDataRow, startDataRow + members.length - 1);
 
-    // Row 1: Summary settings row (Bazar, Utility, Total Mess Meals, Auto Meal Rate)
+    // Row 1: Summary settings row (Bazar, Utility, Total Mess Meals, Lunch=40, Dinner=30)
     const summaryRow = [
       `"Month: ${monthKey}"`,
       '"Total Bazar (BDT):"',
@@ -110,18 +112,22 @@ export const AdminMealGridPage: React.FC = () => {
       0,
       '"Total Mess Meals:"',
       `"=SUM(${totalMealsCol}${startDataRow}:${totalMealsCol}${endDataRow})"`,
-      '"Meal Rate (BDT):"',
-      '"=IF(G1>0, ROUND(C1/G1, 2), 0)"',
+      '"Lunch Price (TK):"',
+      40,
+      '"Dinner Price (TK):"',
+      30,
     ].join(',');
 
-    // Row 2: Blank spacer
-    const blankRow = '';
+    // Row 2: Code Legend
+    const blankRow = '"Code Guide: 1 = Lunch (40 TK) | 2 = Dinner (30 TK) | 3 = Both (70 TK) | 0 = None (0 TK)"';
 
     // Row 3: Table headers
     const headers = [
       '"Member Name"',
       '"Floor / Room"',
       ...daysInMonth.map((d) => `"${String(d.dayNum).padStart(2, '0')}"`),
+      '"Lunch Count"',
+      '"Dinner Count"',
       '"Total Meals"',
       '"Meal Cost (BDT)"',
       '"Shared Cost (BDT)"',
@@ -131,23 +137,29 @@ export const AdminMealGridPage: React.FC = () => {
       '"Receivable (Get)"',
     ].join(',');
 
-    // Data rows (numeric 2 / 1 / 0 per day so Google Sheets SUM works accurately)
+    // Data rows (1 = Lunch, 2 = Dinner, 3 = Both, 0 = None; formula computes Lunch*40 + Dinner*30)
     const memberRows = members.map((member, idx) => {
       const rNum = startDataRow + idx;
-      const dayCounts = daysInMonth.map((d) => {
+      const dayCodes = daysInMonth.map((d) => {
         const cell = lookup.get(`${member.id}|${d.dateStr}`);
         const fallbackOn = d.dateStr >= todayStr && member.meal_mode === 'continuous';
         const l = cell?.lunch ? cell.lunch === 'ON' : fallbackOn;
         const dn = cell?.dinner ? cell.dinner === 'ON' : fallbackOn;
-        return (l ? 1 : 0) + (dn ? 1 : 0);
+        if (l && dn) return 3;
+        if (l) return 1;
+        if (dn) return 2;
+        return 0;
       });
 
+      const rangeRef = `${firstDayCol}${rNum}:${lastDayCol}${rNum}`;
       return [
         `"${member.full_name.replace(/"/g, '""')}"`,
         `"${(member.room_number ?? '').replace(/"/g, '""')}"`,
-        ...dayCounts,
-        `"=SUM(${firstDayCol}${rNum}:${lastDayCol}${rNum})"`,
-        `"=ROUND(${totalMealsCol}${rNum}*$I$1, 2)"`,
+        ...dayCodes,
+        `"=COUNTIF(${rangeRef}, 1)+COUNTIF(${rangeRef}, 3)"`,
+        `"=COUNTIF(${rangeRef}, 2)+COUNTIF(${rangeRef}, 3)"`,
+        `"=SUM(${lunchCntCol}${rNum}:${dinnerCntCol}${rNum})"`,
+        `"=ROUND(${lunchCntCol}${rNum}*$I$1+${dinnerCntCol}${rNum}*$K$1, 2)"`,
         `"=IF(COUNTA(A${startDataRow}:A${endDataRow})>0, ROUND($E$1/COUNTA(A${startDataRow}:A${endDataRow}), 2), 0)"`,
         `"=ROUND(${mealCostCol}${rNum}+${sharedCostCol}${rNum}, 2)"`,
         0,
@@ -156,14 +168,17 @@ export const AdminMealGridPage: React.FC = () => {
       ].join(',');
     });
 
-    // Bottom Daily Totals row
+    // Bottom Daily Totals rows
     const dailyTotalRow = [
       '"DAILY TOTAL MEALS"',
       '""',
       ...daysInMonth.map((_, idx) => {
         const col = colLetter(2 + idx);
-        return `"=SUM(${col}${startDataRow}:${col}${endDataRow})"`;
+        const r = `${col}${startDataRow}:${col}${endDataRow}`;
+        return `"=COUNTIF(${r}, 1)+COUNTIF(${r}, 2)+2*COUNTIF(${r}, 3)"`;
       }),
+      `"=SUM(${lunchCntCol}${startDataRow}:${lunchCntCol}${endDataRow})"`,
+      `"=SUM(${dinnerCntCol}${startDataRow}:${dinnerCntCol}${endDataRow})"`,
       `"=SUM(${totalMealsCol}${startDataRow}:${totalMealsCol}${endDataRow})"`,
       `"=SUM(${mealCostCol}${startDataRow}:${mealCostCol}${endDataRow})"`,
       `"=SUM(${sharedCostCol}${startDataRow}:${sharedCostCol}${endDataRow})"`,
@@ -171,7 +186,35 @@ export const AdminMealGridPage: React.FC = () => {
       `"=SUM(${depositCol}${startDataRow}:${depositCol}${endDataRow})"`,
     ].join(',');
 
-    const csvContent = [summaryRow, blankRow, headers, ...memberRows, dailyTotalRow].join('\n');
+    const dailyLunchRow = [
+      '"DAILY LUNCH ON (40 TK)"',
+      '""',
+      ...daysInMonth.map((_, idx) => {
+        const col = colLetter(2 + idx);
+        const r = `${col}${startDataRow}:${col}${endDataRow}`;
+        return `"=COUNTIF(${r}, 1)+COUNTIF(${r}, 3)"`;
+      }),
+    ].join(',');
+
+    const dailyDinnerRow = [
+      '"DAILY DINNER ON (30 TK)"',
+      '""',
+      ...daysInMonth.map((_, idx) => {
+        const col = colLetter(2 + idx);
+        const r = `${col}${startDataRow}:${col}${endDataRow}`;
+        return `"=COUNTIF(${r}, 2)+COUNTIF(${r}, 3)"`;
+      }),
+    ].join(',');
+
+    const csvContent = [
+      summaryRow,
+      blankRow,
+      headers,
+      ...memberRows,
+      dailyTotalRow,
+      dailyLunchRow,
+      dailyDinnerRow,
+    ].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
