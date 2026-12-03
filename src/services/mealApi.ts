@@ -614,6 +614,23 @@ export async function adminDeleteMember(memberId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function adminRecoverMember(memberId: string): Promise<Profile> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('admin_recover_member', {
+    p_member_id: memberId,
+  });
+  if (error) throw new Error(error.message);
+  return data as Profile;
+}
+
+export async function adminPurgeDeletedMember(memberId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('admin_purge_deleted_member', {
+    p_member_id: memberId,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function adminCreateUser(params: {
   email: string;
   password: string;

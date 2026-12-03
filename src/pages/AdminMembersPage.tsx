@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  RotateCcw,
   Search,
   Shield,
   Trash2,
@@ -15,6 +16,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   adminCreateUser,
   adminDeleteMember,
+  adminPurgeDeletedMember,
+  adminRecoverMember,
   adminUpdateMemberAccess,
   fetchAllProfiles,
 } from '@/services/mealApi';
@@ -39,7 +42,10 @@ export const AdminMembersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
+  const [purgeTarget, setPurgeTarget] = useState<Profile | null>(null);
+  const [lastDeletedMember, setLastDeletedMember] = useState<Profile | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [recoveringId, setRecoveringId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -99,11 +105,52 @@ export const AdminMembersPage: React.FC = () => {
     setSuccessMsg(null);
     try {
       await adminDeleteMember(deleteTarget.id);
-      setSuccessMsg(`Deleted member account "${deleteTarget.full_name}" permanently.`);
+      setLastDeletedMember(deleteTarget);
+      setSuccessMsg(
+        `Moved "${deleteTarget.full_name}" to Deleted Accounts (Trash). You can recover this account anytime.`
+      );
       setDeleteTarget(null);
       await loadMembers();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to delete member.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleRecoverMember = async (member: Profile) => {
+    setRecoveringId(member.id);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await adminRecoverMember(member.id);
+      if (lastDeletedMember?.id === member.id) {
+        setLastDeletedMember(null);
+      }
+      setSuccessMsg(`Recovered "${member.full_name}" — account, meals, and deposits restored.`);
+      await loadMembers();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to recover member.');
+    } finally {
+      setRecoveringId(null);
+    }
+  };
+
+  const handleConfirmPurge = async () => {
+    if (!purgeTarget) return;
+    setDeleting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await adminPurgeDeletedMember(purgeTarget.id);
+      if (lastDeletedMember?.id === purgeTarget.id) {
+        setLastDeletedMember(null);
+      }
+      setSuccessMsg(`Permanently deleted "${purgeTarget.full_name}" forever.`);
+      setPurgeTarget(null);
+      await loadMembers();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to permanently delete member.');
     } finally {
       setDeleting(false);
     }
@@ -152,17 +199,20 @@ export const AdminMembersPage: React.FC = () => {
     }
   };
 
+  const activeMembers = useMemo(() => members.filter((m) => !m.deleted_at), [members]);
+  const deletedMembers = useMemo(() => members.filter((m) => Boolean(m.deleted_at)), [members]);
+
   const filteredMembers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter(
+    if (!q) return activeMembers;
+    return activeMembers.filter(
       (m) =>
         m.full_name.toLowerCase().includes(q) ||
         m.email.toLowerCase().includes(q) ||
         (m.room_number ?? '').toLowerCase().includes(q) ||
         (m.phone ?? '').toLowerCase().includes(q)
     );
-  }, [members, searchQuery]);
+  }, [activeMembers, searchQuery]);
 
   return (
     <DashboardLayout>
@@ -188,13 +238,30 @@ export const AdminMembersPage: React.FC = () => {
         </div>
 
         {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
-        {successMsg && <Alert variant="success">{successMsg}</Alert>}
+        {successMsg && (
+          <Alert variant="success" className="flex flex-wrap items-center justify-between gap-2">
+            <span>{successMsg}</span>
+            {lastDeletedMember && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={recoveringId === lastDeletedMember.id}
+                onClick={() => void handleRecoverMember(lastDeletedMember)}
+                className="h-7 gap-1 border-emerald-300 bg-white text-xs text-emerald-700 hover:bg-emerald-50"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Undo / Recover
+              </Button>
+            )}
+          </Alert>
+        )}
 
         <Card className="border-slate-200 bg-white shadow-sm">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-base font-semibold text-slate-900">
-                Registered Accounts ({members.length})
+                Registered Accounts ({activeMembers.length})
               </CardTitle>
               <CardDescription>
                 Create users directly as Admin or click Access Account to manage any user&apos;s
@@ -318,6 +385,92 @@ export const AdminMembersPage: React.FC = () => {
             )}
           </CardContent>
         </Card>
+
+        {/* Deleted / Recoverable Accounts (Trash) */}
+        {deletedMembers.length > 0 && (
+          <Card className="border-amber-200/90 bg-amber-50/25 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                <RotateCcw className="h-4 w-4 text-amber-600" />
+                Deleted Accounts — Recoverable ({deletedMembers.length})
+              </CardTitle>
+              <CardDescription>
+                Accidentally deleted members can be recovered anytime with all meals, deposits, and
+                login access restored.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+                      <th className="py-2 pr-4">Deleted Member</th>
+                      <th className="py-2 pr-4">Room / Phone</th>
+                      <th className="py-2 pr-4">Deleted On</th>
+                      <th className="py-2 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {deletedMembers.map((m) => (
+                      <tr key={m.id}>
+                        <td className="py-3 pr-4">
+                          <div className="font-medium text-slate-900">{m.full_name}</div>
+                          <div className="text-xs text-muted-foreground">{m.email}</div>
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-muted-foreground">
+                          <div>{m.room_number || '—'}</div>
+                          <div>{m.phone || '—'}</div>
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-muted-foreground">
+                          {m.deleted_at
+                            ? new Date(m.deleted_at).toLocaleString('en-US', {
+                                timeZone: 'Asia/Dhaka',
+                                month: 'short',
+                                day: 'numeric',
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })
+                            : '—'}
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={recoveringId === m.id}
+                              onClick={() => void handleRecoverMember(m)}
+                              aria-label={`Recover ${m.full_name}`}
+                              className="gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            >
+                              {recoveringId === m.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              )}
+                              Recover Account
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setPurgeTarget(m)}
+                              aria-label={`Delete forever ${m.full_name}`}
+                              className="border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            >
+                              <Trash2 className="mr-1 h-3.5 w-3.5" />
+                              Delete Forever
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Add New User Dialog */}
@@ -466,7 +619,7 @@ export const AdminMembersPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Member Confirmation Dialog */}
+      {/* Delete Member (Soft-Delete / Recoverable) Confirmation Dialog */}
       <Dialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
@@ -479,9 +632,9 @@ export const AdminMembersPage: React.FC = () => {
               Delete Member Account?
             </DialogTitle>
             <DialogDescription className="text-sm text-slate-600">
-              Permanently delete <strong>{deleteTarget?.full_name}</strong> ({deleteTarget?.email})?
-              This removes their login access, meal history, and deposit records permanently and
-              cannot be undone.
+              Move <strong>{deleteTarget?.full_name}</strong> ({deleteTarget?.email}) to Deleted
+              Accounts? Their sign-in access will be paused immediately, while meal history and
+              deposits remain preserved so you can recover them anytime if deleted by mistake.
             </DialogDescription>
           </DialogHeader>
           <div className="mt-2 flex justify-end gap-2">
@@ -505,7 +658,52 @@ export const AdminMembersPage: React.FC = () => {
                   Deleting...
                 </>
               ) : (
-                'Delete Permanently'
+                'Move to Trash'
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Permanent Purge Confirmation Dialog */}
+      <Dialog
+        open={Boolean(purgeTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPurgeTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-rose-700">
+              Delete Forever (Cannot Recover)?
+            </DialogTitle>
+            <DialogDescription className="text-sm text-slate-600">
+              Permanently erase <strong>{purgeTarget?.full_name}</strong> ({purgeTarget?.email})?
+              This wipes their auth login, meals, and deposits forever and cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deleting}
+              onClick={() => setPurgeTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={() => void handleConfirmPurge()}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Purging...
+                </>
+              ) : (
+                'Delete Forever'
               )}
             </Button>
           </div>

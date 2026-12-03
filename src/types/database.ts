@@ -18,6 +18,8 @@ export interface Profile {
   role: UserRole;
   meal_mode?: MealMode;
   is_active: boolean;
+  deleted_at?: string | null;
+  deleted_by?: string | null;
   created_at: string;
   updated_at: string;
 }

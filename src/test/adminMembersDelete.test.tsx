@@ -41,6 +41,7 @@ vi.mock('@/contexts/AuthContext', () => ({
 
 const mockFetchAllProfiles = vi.fn<() => Promise<Profile[]>>();
 const mockAdminDeleteMember = vi.fn<(memberId: string) => Promise<void>>();
+const mockAdminRecoverMember = vi.fn<(memberId: string) => Promise<Profile>>();
 
 vi.mock('@/services/mealApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/mealApi')>();
@@ -48,21 +49,30 @@ vi.mock('@/services/mealApi', async (importOriginal) => {
     ...actual,
     fetchAllProfiles: () => mockFetchAllProfiles(),
     adminDeleteMember: (memberId: string) => mockAdminDeleteMember(memberId),
+    adminRecoverMember: (memberId: string) => mockAdminRecoverMember(memberId),
     adminUpdateMemberAccess: vi.fn(),
   };
 });
 
-describe('AdminMembersPage — Delete Member', () => {
+describe('AdminMembersPage — Soft Delete & Recover Member', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('allows Admin to delete another member after confirmation while hiding delete on own row', async () => {
+  it('allows Admin to move a member to Trash and recover them back while hiding delete on own row', async () => {
     const user = userEvent.setup();
+    const softDeletedMember: Profile = {
+      ...targetMember,
+      is_active: false,
+      deleted_at: '2026-12-03T18:00:00Z',
+      deleted_by: adminProfile.id,
+    };
     mockFetchAllProfiles
       .mockResolvedValueOnce([adminProfile, targetMember])
-      .mockResolvedValueOnce([adminProfile]);
+      .mockResolvedValueOnce([adminProfile, softDeletedMember])
+      .mockResolvedValueOnce([adminProfile, targetMember]);
     mockAdminDeleteMember.mockResolvedValue(undefined);
+    mockAdminRecoverMember.mockResolvedValue(targetMember);
 
     render(
       <MemoryRouter>
@@ -79,11 +89,19 @@ describe('AdminMembersPage — Delete Member', () => {
     await user.click(deleteBtn);
 
     expect(screen.getByText('Delete Member Account?')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Delete Permanently' }));
+    await user.click(screen.getByRole('button', { name: 'Move to Trash' }));
 
     await waitFor(() => {
       expect(mockAdminDeleteMember).toHaveBeenCalledWith('member-2');
-      expect(screen.queryByText('Tariqul Islam')).not.toBeInTheDocument();
+      expect(screen.getByText(/Deleted Accounts — Recoverable/i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Recover Tariqul Islam' }));
+
+    await waitFor(() => {
+      expect(mockAdminRecoverMember).toHaveBeenCalledWith('member-2');
+      expect(screen.queryByText(/Deleted Accounts — Recoverable/i)).not.toBeInTheDocument();
+      expect(screen.getByText('Tariqul Islam')).toBeInTheDocument();
     });
   });
 });
