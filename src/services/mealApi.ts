@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '@/lib/supabase';
+import { createEphemeralSupabaseClient, getSupabaseClient } from '@/lib/supabase';
 import { getMonthDateRange } from '@/lib/utils';
 import type {
   DailyMealSheetRow,
@@ -610,6 +610,160 @@ export async function adminDeleteMember(memberId: string): Promise<void> {
   const supabase = getSupabaseClient();
   const { error } = await supabase.rpc('admin_delete_member', {
     p_member_id: memberId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminCreateUser(params: {
+  email: string;
+  password: string;
+  fullName: string;
+  phone?: string;
+  roomNumber: string;
+  role: UserRole;
+  isActive?: boolean;
+}): Promise<{ profile: Profile; autoConfirmed: boolean }> {
+  const normalizedEmail = params.email.trim().toLowerCase();
+  const fullName = params.fullName.trim();
+  const roomNumber = params.roomNumber.trim();
+  const phone = params.phone?.trim() || null;
+  const isActive = params.isActive ?? true;
+
+  if (!fullName || !normalizedEmail || !roomNumber) {
+    throw new Error('Full Name, Email, and Floor / Room number are required.');
+  }
+  if (params.password.length < 8) {
+    throw new Error('Password must be at least 8 characters long.');
+  }
+
+  const supabase = getSupabaseClient();
+  const ephemeral = createEphemeralSupabaseClient();
+
+  const { data: signUpData, error: signUpErr } = await ephemeral.auth.signUp({
+    email: normalizedEmail,
+    password: params.password,
+    options: {
+      data: {
+        full_name: fullName,
+        phone,
+        room_number: roomNumber,
+      },
+    },
+  });
+
+  if (signUpErr) throw new Error(signUpErr.message);
+
+  const createdUser = signUpData.user;
+  if (!createdUser) {
+    throw new Error('User creation failed. Please try again.');
+  }
+  if (Array.isArray(createdUser.identities) && createdUser.identities.length === 0) {
+    throw new Error('An account with this email already exists.');
+  }
+
+  // Finalize profile + confirm email via Admin RPC (migration 019)
+  const { data: finalized, error: finalizeErr } = await supabase.rpc('admin_finalize_created_user', {
+    p_user_id: createdUser.id,
+    p_full_name: fullName,
+    p_phone: phone,
+    p_room_number: roomNumber,
+    p_role: params.role,
+    p_is_active: isActive,
+  });
+
+  if (!finalizeErr && finalized) {
+    return { profile: finalized as Profile, autoConfirmed: true };
+  }
+
+  // Graceful fallback if migration 019 SQL hasn't been executed yet
+  const isMissingRpc =
+    finalizeErr?.code === 'PGRST202' ||
+    finalizeErr?.message?.toLowerCase().includes('could not find the function');
+
+  if (!isMissingRpc && finalizeErr) {
+    throw new Error(finalizeErr.message);
+  }
+
+  await adminUpdateMemberAccess({
+    memberId: createdUser.id,
+    role: params.role,
+    isActive,
+  });
+
+  const { data: updatedProfile, error: profErr } = await supabase
+    .from('profiles')
+    .update({
+      full_name: fullName,
+      phone,
+      room_number: roomNumber,
+    })
+    .eq('id', createdUser.id)
+    .select('*')
+    .single();
+
+  if (profErr) throw new Error(profErr.message);
+  return {
+    profile: updatedProfile as Profile,
+    autoConfirmed: Boolean(signUpData.session),
+  };
+}
+
+export async function adminUpdateMemberProfile(params: {
+  memberId: string;
+  fullName: string;
+  phone?: string;
+  roomNumber?: string;
+  role: UserRole;
+  isActive: boolean;
+  mealMode: MealMode;
+}): Promise<Profile> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('admin_update_member_profile', {
+    p_member_id: params.memberId,
+    p_full_name: params.fullName.trim(),
+    p_phone: params.phone?.trim() || null,
+    p_room_number: params.roomNumber?.trim() || null,
+    p_role: params.role,
+    p_is_active: params.isActive,
+    p_meal_mode: params.mealMode,
+  });
+
+  if (!error && data) {
+    return data as Profile;
+  }
+
+  const isMissingRpc =
+    error?.code === 'PGRST202' ||
+    error?.message?.toLowerCase().includes('could not find the function');
+
+  if (!isMissingRpc && error) {
+    throw new Error(error.message);
+  }
+
+  // Fallback to direct Admin RLS profile update if migration 019 isn't applied yet
+  const { data: updated, error: profErr } = await supabase
+    .from('profiles')
+    .update({
+      full_name: params.fullName.trim(),
+      phone: params.phone?.trim() || null,
+      room_number: params.roomNumber?.trim() || null,
+      role: params.role,
+      is_active: params.isActive,
+      meal_mode: params.mealMode,
+    })
+    .eq('id', params.memberId)
+    .select('*')
+    .single();
+
+  if (profErr) throw new Error(profErr.message);
+  return updated as Profile;
+}
+
+export async function adminSendPasswordReset(email: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    redirectTo,
   });
   if (error) throw new Error(error.message);
 }
