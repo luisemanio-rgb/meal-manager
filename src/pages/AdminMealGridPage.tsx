@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { getZonedDateParts } from '@/lib/mealSchedule';
 import {
@@ -8,9 +9,21 @@ import {
 } from '@/services/mealApi';
 import type { MealChangeLog, MealRecord, Profile } from '@/types/database';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+
+function colLetter(zeroBasedIdx: number): string {
+  let n = zeroBasedIdx + 1;
+  let s = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
 
 export const AdminMealGridPage: React.FC = () => {
   const [monthKey, setMonthKey] = useState(
@@ -75,6 +88,99 @@ export const AdminMealGridPage: React.FC = () => {
     return map;
   }, [members]);
 
+  const handleExportGoogleSheetCsv = () => {
+    const firstDayCol = colLetter(2); // C
+    const lastDayCol = colLetter(1 + daysInMonth.length); // e.g. AG for 31 days
+    const totalMealsColIdx = 2 + daysInMonth.length;
+    const totalMealsCol = colLetter(totalMealsColIdx);
+    const mealCostCol = colLetter(totalMealsColIdx + 1);
+    const sharedCostCol = colLetter(totalMealsColIdx + 2);
+    const totalExpCol = colLetter(totalMealsColIdx + 3);
+    const depositCol = colLetter(totalMealsColIdx + 4);
+
+    const startDataRow = 4;
+    const endDataRow = Math.max(startDataRow, startDataRow + members.length - 1);
+
+    // Row 1: Summary settings row (Bazar, Utility, Total Mess Meals, Auto Meal Rate)
+    const summaryRow = [
+      `"Month: ${monthKey}"`,
+      '"Total Bazar (BDT):"',
+      0,
+      '"Total Utility (BDT):"',
+      0,
+      '"Total Mess Meals:"',
+      `"=SUM(${totalMealsCol}${startDataRow}:${totalMealsCol}${endDataRow})"`,
+      '"Meal Rate (BDT):"',
+      '"=IF(G1>0, ROUND(C1/G1, 2), 0)"',
+    ].join(',');
+
+    // Row 2: Blank spacer
+    const blankRow = '';
+
+    // Row 3: Table headers
+    const headers = [
+      '"Member Name"',
+      '"Floor / Room"',
+      ...daysInMonth.map((d) => `"${String(d.dayNum).padStart(2, '0')}"`),
+      '"Total Meals"',
+      '"Meal Cost (BDT)"',
+      '"Shared Cost (BDT)"',
+      '"Total Expense (BDT)"',
+      '"Total Deposit (BDT)"',
+      '"Due (Pay)"',
+      '"Receivable (Get)"',
+    ].join(',');
+
+    // Data rows (numeric 2 / 1 / 0 per day so Google Sheets SUM works accurately)
+    const memberRows = members.map((member, idx) => {
+      const rNum = startDataRow + idx;
+      const dayCounts = daysInMonth.map((d) => {
+        const cell = lookup.get(`${member.id}|${d.dateStr}`);
+        const fallbackOn = d.dateStr >= todayStr && member.meal_mode === 'continuous';
+        const l = cell?.lunch ? cell.lunch === 'ON' : fallbackOn;
+        const dn = cell?.dinner ? cell.dinner === 'ON' : fallbackOn;
+        return (l ? 1 : 0) + (dn ? 1 : 0);
+      });
+
+      return [
+        `"${member.full_name.replace(/"/g, '""')}"`,
+        `"${(member.room_number ?? '').replace(/"/g, '""')}"`,
+        ...dayCounts,
+        `"=SUM(${firstDayCol}${rNum}:${lastDayCol}${rNum})"`,
+        `"=ROUND(${totalMealsCol}${rNum}*$I$1, 2)"`,
+        `"=IF(COUNTA(A${startDataRow}:A${endDataRow})>0, ROUND($E$1/COUNTA(A${startDataRow}:A${endDataRow}), 2), 0)"`,
+        `"=ROUND(${mealCostCol}${rNum}+${sharedCostCol}${rNum}, 2)"`,
+        0,
+        `"=MAX(0, ROUND(${totalExpCol}${rNum}-${depositCol}${rNum}, 2))"`,
+        `"=MAX(0, ROUND(${depositCol}${rNum}-${totalExpCol}${rNum}, 2))"`,
+      ].join(',');
+    });
+
+    // Bottom Daily Totals row
+    const dailyTotalRow = [
+      '"DAILY TOTAL MEALS"',
+      '""',
+      ...daysInMonth.map((_, idx) => {
+        const col = colLetter(2 + idx);
+        return `"=SUM(${col}${startDataRow}:${col}${endDataRow})"`;
+      }),
+      `"=SUM(${totalMealsCol}${startDataRow}:${totalMealsCol}${endDataRow})"`,
+      `"=SUM(${mealCostCol}${startDataRow}:${mealCostCol}${endDataRow})"`,
+      `"=SUM(${sharedCostCol}${startDataRow}:${sharedCostCol}${endDataRow})"`,
+      `"=SUM(${totalExpCol}${startDataRow}:${totalExpCol}${endDataRow})"`,
+      `"=SUM(${depositCol}${startDataRow}:${depositCol}${endDataRow})"`,
+    ].join(',');
+
+    const csvContent = [summaryRow, blankRow, headers, ...memberRows, dailyTotalRow].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `messmeal-google-sheet-${monthKey}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -86,14 +192,26 @@ export const AdminMealGridPage: React.FC = () => {
               OFF).
             </p>
           </div>
-          <div className="w-44 space-y-1">
-            <Label htmlFor="grid-month">Month</Label>
-            <Input
-              id="grid-month"
-              type="month"
-              value={monthKey}
-              onChange={(e) => setMonthKey(e.target.value)}
-            />
+          <div className="flex flex-wrap items-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportGoogleSheetCsv}
+              disabled={members.length === 0}
+              className="gap-1.5"
+            >
+              <Download className="h-4 w-4 text-emerald-600" />
+              Export Google Sheet (.csv)
+            </Button>
+            <div className="w-44 space-y-1">
+              <Label htmlFor="grid-month">Month</Label>
+              <Input
+                id="grid-month"
+                type="month"
+                value={monthKey}
+                onChange={(e) => setMonthKey(e.target.value)}
+              />
+            </div>
           </div>
         </div>
 
